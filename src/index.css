@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-light-primary: #95002A;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #BE123C;
+  --color-light-on-primary-container: #FFD0D2;
+  --color-light-secondary: #006A63;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-secondary-container: #99EFE5;
+  --color-light-on-secondary-container: #006F67;
+  --color-light-tertiary: #00524B;
+  --color-light-on-tertiary: #FFFFFF;
+  --color-light-tertiary-container: #006C63;
+  --color-light-on-tertiary-container: #97EADE;
+  --color-light-error: #BA1A1A;
+  --color-light-on-error: #FFFFFF;
+  --color-light-error-container: #FFDAD6;
+  --color-light-on-error-container: #93000A;
+  --color-light-background: #FFF8F7;
+  --color-light-on-background: #271718;
+  --color-light-surface: #FFF8F7;
+  --color-light-surface-dim: #F0D3D4;
+  --color-light-surface-bright: #FFF8F7;
+  --color-light-surface-container-lowest: #FFFFFF;
+  --color-light-surface-container-low: #FFF0F0;
+  --color-light-surface-container: #FFE9E9;
+  --color-light-surface-container-high: #FFE1E2;
+  --color-light-surface-container-highest: #F9DCDC;
+  --color-light-on-surface: #271718;
+  --color-light-surface-variant: #FFDADB;
+  --color-light-on-surface-variant: #5B4041;
+  --color-light-outline: #8F6F70;
+  --color-light-outline-variant: #E3BDBF;
+  --color-light-inverse-surface: #3E2C2D;
+  --color-light-inverse-on-surface: #FFEDEC;
+  --color-light-inverse-primary: #FFB2B7;
+
+  --color-dark-primary: #FFB2B7;
+  --color-dark-on-primary: #67001B;
+  --color-dark-primary-container: #BE123C;
+  --color-dark-on-primary-container: #FFD0D2;
+  --color-dark-secondary: #80D5CB;
+  --color-dark-on-secondary: #003733;
+  --color-dark-secondary-container: #007068;
+  --color-dark-on-secondary-container: #9AF0E5;
+  --color-dark-surface: #1E0F10;
+  --color-dark-surface-container-lowest: #180A0B;
+  --color-dark-surface-container-low: #271718;
+  --color-dark-on-surface: #F9DCDC;
+  --color-dark-on-surface-variant: #E3BDBF;
+  --color-dark-outline-variant: #5B4041;
+
+  --font-display: "Syne", sans-serif;
+  --font-headline: "Syne", sans-serif;
+  --font-title: "Manrope", sans-serif;
+  --font-body: "Manrope", sans-serif;
+  --font-label: "Manrope", sans-serif;
+  --font-mono: "Fira Code", monospace;
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+  --spacing-section: 24px;
+  --spacing-page-margin: 16px;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-light-surface);
+    color: var(--color-light-on-surface);
+    font-family: var(--font-body);
+  }
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

@@ -1,0 +1,481 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rituals — Restaurants &amp; Cart (Web)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="0b67d031831f4245===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#95002A',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#BE123C',
+        'light-on-primary-container': '#FFD0D2',
+        'light-secondary': '#006A63',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#99EFE5',
+        'light-on-secondary-container': '#006F67',
+        'light-tertiary': '#00524B',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#006C63',
+        'light-on-tertiary-container': '#97EADE',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FFF8F7',
+        'light-on-background': '#271718',
+        'light-surface': '#FFF8F7',
+        'light-surface-dim': '#F0D3D4',
+        'light-surface-bright': '#FFF8F7',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FFF0F0',
+        'light-surface-container': '#FFE9E9',
+        'light-surface-container-high': '#FFE1E2',
+        'light-surface-container-highest': '#F9DCDC',
+        'light-on-surface': '#271718',
+        'light-surface-variant': '#FFDADB',
+        'light-on-surface-variant': '#5B4041',
+        'light-outline': '#8F6F70',
+        'light-outline-variant': '#E3BDBF',
+        'light-inverse-surface': '#3E2C2D',
+        'light-inverse-on-surface': '#FFEDEC',
+        'light-inverse-primary': '#FFB2B7',
+        'dark-primary': '#FFB2B7',
+        'dark-on-primary': '#67001B',
+        'dark-primary-container': '#BE123C',
+        'dark-on-primary-container': '#FFD0D2',
+        'dark-secondary': '#80D5CB',
+        'dark-on-secondary': '#003733',
+        'dark-secondary-container': '#007068',
+        'dark-on-secondary-container': '#9AF0E5',
+        'dark-tertiary': '#82D5CA',
+        'dark-on-tertiary': '#003732',
+        'dark-tertiary-container': '#006C63',
+        'dark-on-tertiary-container': '#97EADE',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#1E0F10',
+        'dark-on-background': '#F9DCDC',
+        'dark-surface': '#1E0F10',
+        'dark-surface-dim': '#1E0F10',
+        'dark-surface-bright': '#473435',
+        'dark-surface-container-lowest': '#180A0B',
+        'dark-surface-container-low': '#271718',
+        'dark-surface-container': '#2B1B1C',
+        'dark-surface-container-high': '#372626',
+        'dark-surface-container-highest': '#423031',
+        'dark-on-surface': '#F9DCDC',
+        'dark-surface-variant': '#5B4041',
+        'dark-on-surface-variant': '#E3BDBF',
+        'dark-outline': '#AA888A',
+        'dark-outline-variant': '#5B4041',
+        'dark-inverse-surface': '#F9DCDC',
+        'dark-inverse-on-surface': '#3E2C2D',
+        'dark-inverse-primary': '#BB0F3A',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Syne"', 'sans-serif'],
+        'headline': ['"Syne"', 'sans-serif'],
+        'title': ['"Manrope"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'label': ['"Manrope"', 'sans-serif'],
+        'mono': ['"Fira Code"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600&amp;family=Manrope:wght@400;600;700&amp;family=Syne:wght@700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+
+  <div class="min-h-screen bg-light-surface flex flex-col">
+
+    <!-- Top Desktop Navigation Header (Shell Parity) -->
+    <header class="sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center justify-center w-10 h-10 rounded bg-light-primary text-light-on-primary font-display text-title-lg" aria-hidden="true">R</span>
+          <div class="flex flex-col">
+            <span data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface leading-none">Rituals</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">@aarav_24 • North Campus</span>
+          </div>
+        </div>
+
+        <nav aria-label="Primary navigation" class="flex items-center gap-gutter-lg">
+          <a href="../customer-home-web/CustomerHomeWeb.html" class="inline-flex items-center gap-1.5 text-light-on-surface-variant hover:text-light-on-surface pb-1 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">home</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Home</span>
+          </a>
+          <a href="../customer-restaurants-web/CustomerRestaurantsWeb.html" aria-current="page" class="inline-flex items-center gap-1.5 text-light-primary border-b-2 border-light-primary pb-1">
+            <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">storefront</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Restaurants</span>
+          </a>
+          <a href="../customer-groups-web/CustomerGroupsWeb.html" class="inline-flex items-center gap-1.5 text-light-on-surface-variant hover:text-light-on-surface pb-1 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">groups</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Groups</span>
+          </a>
+          <a href="../customer-orders-web/CustomerOrdersWeb.html" class="inline-flex items-center gap-1.5 text-light-on-surface-variant hover:text-light-on-surface pb-1 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">receipt_long</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Orders</span>
+          </a>
+          <a href="../customer-profile-web/CustomerProfileWeb.html" class="inline-flex items-center gap-1.5 text-light-on-surface-variant hover:text-light-on-surface pb-1 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">person</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Profile</span>
+          </a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-sm">
+          <button id="notif-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications (2 unread)" class="relative inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">notifications</span>
+            <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-light-primary" aria-hidden="true"></span>
+          </button>
+          <button id="cart-button" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Cart summary" class="relative inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">shopping_bag</span>
+            <span id="cart-badge" data-design-text-token="mono-sm" class="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-light-primary text-light-on-primary font-mono text-mono-sm flex items-center justify-center tabular-nums">1</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-gutter-lg py-gutter-lg flex flex-col gap-gutter-lg">
+
+      <!-- Restaurant Selector Strip -->
+      <section aria-label="Select campus restaurant" class="flex items-center justify-between gap-gutter-md flex-wrap">
+        <div>
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface">Campus menus &amp; cart</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">One restaurant per group or individual order. Prices validated at checkout.</p>
+        </div>
+        <div class="flex items-center gap-gutter-sm" role="tablist" aria-label="Restaurants">
+          <button type="button" data-rest="chai" class="rest-tab px-4 py-2 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change">Chai Point Canteen</button>
+          <button type="button" data-rest="nizam" class="rest-tab px-4 py-2 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant font-label text-label-sm hover:bg-light-surface-container-low transition-colors duration-state-change">Nizam Campus Kitchen</button>
+          <button type="button" data-rest="madras" class="rest-tab px-4 py-2 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant font-label text-label-sm hover:bg-light-surface-container-low transition-colors duration-state-change">Madras Tiffin House</button>
+        </div>
+      </section>
+
+      <!-- Two-Column Menu (8 cols) + Checkout Cart (4 cols) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+        <!-- Menu Items -->
+        <section aria-label="Restaurant menu" class="lg:col-span-8 flex flex-col gap-gutter-md">
+          <div class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-md">
+              <img id="active-rest-img" src="https://lh3.googleusercontent.com/aida/ALJJyrAHaoU4SfHVD_G7sVuH7eNxKX04TMChfUkmW6T8p5a61pgXDaa1nO01bGNg7fJT10RocrqB2GnhvXGUKrC-0vu2bD8uS4PBshRyy-hAfIFvKEaKbOQ-MC_-R64m5LF2OwkvmSRmPmb-jwf0smRQM8LbEzTqE8GdD7AUCGBTBjv26up1JiybdvxV9MitHcgIlVVPmtUuABcTtfO-gAKoibe5Q4xCTG-c4WPxdBvYxiF0-iYFHV4WKyU3VuGrOb4" alt="Chai Point Canteen" class="w-20 h-16 rounded object-cover" data-stitch-original-src="ad75c689f70e657a===../../images/masala_chai_snacks.jpg">
+              <div>
+                <h2 id="active-rest-title" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Chai Point Canteen</h2>
+                <p id="active-rest-meta" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">15–20 mins • Delivery fee ₹40 (split ₹14 in @ananya_k&#39;s group)</p>
+              </div>
+            </div>
+            <span data-design-text-token="label-sm" class="px-3 py-1 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Open now</span>
+          </div>
+
+          <div id="menu-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md items-stretch">
+            <!-- Menu Item 1 -->
+            <article class="h-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm">
+              <div>
+                <div class="flex items-start justify-between gap-gutter-sm">
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Kulhad Masala Chai + 2 Samosas</h3>
+                  <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface tabular-nums">₹65</span>
+                </div>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant mt-1">Freshly brewed ginger-cardamom chai with crisp aloo samosas.</p>
+              </div>
+              <div class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-secondary">In stock</span>
+                <div class="flex items-center gap-2">
+                  <button type="button" data-item-id="chai-combo" data-item-name="Chai + 2 Samosas" data-item-price="65" class="qty-dec w-8 h-8 rounded border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low font-mono">−</button>
+                  <span data-qty-display="chai-combo" class="font-mono text-mono-md w-5 text-center tabular-nums">1</span>
+                  <button type="button" data-item-id="chai-combo" data-item-name="Chai + 2 Samosas" data-item-price="65" class="qty-inc w-8 h-8 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-mono">+</button>
+                </div>
+              </div>
+            </article>
+
+            <!-- Menu Item 2 -->
+            <article class="h-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm">
+              <div>
+                <div class="flex items-start justify-between gap-gutter-sm">
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Butter Bun Maska</h3>
+                  <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface tabular-nums">₹35</span>
+                </div>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant mt-1">Warm toasted sweet bun layered with salted white butter.</p>
+              </div>
+              <div class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-secondary">In stock</span>
+                <div class="flex items-center gap-2">
+                  <button type="button" data-item-id="bun-maska" data-item-name="Butter Bun Maska" data-item-price="35" class="qty-dec w-8 h-8 rounded border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low font-mono">−</button>
+                  <span data-qty-display="bun-maska" class="font-mono text-mono-md w-5 text-center tabular-nums">0</span>
+                  <button type="button" data-item-id="bun-maska" data-item-name="Butter Bun Maska" data-item-price="35" class="qty-inc w-8 h-8 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-mono">+</button>
+                </div>
+              </div>
+            </article>
+
+            <!-- Menu Item 3 -->
+            <article class="h-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm">
+              <div>
+                <div class="flex items-start justify-between gap-gutter-sm">
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Paneer Grilled Sandwich</h3>
+                  <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface tabular-nums">₹90</span>
+                </div>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant mt-1">Spiced cottage cheese, mint chutney, and toasted sourdough.</p>
+              </div>
+              <div class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-secondary">In stock</span>
+                <div class="flex items-center gap-2">
+                  <button type="button" data-item-id="paneer-sandwich" data-item-name="Paneer Grilled Sandwich" data-item-price="90" class="qty-dec w-8 h-8 rounded border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low font-mono">−</button>
+                  <span data-qty-display="paneer-sandwich" class="font-mono text-mono-md w-5 text-center tabular-nums">0</span>
+                  <button type="button" data-item-id="paneer-sandwich" data-item-name="Paneer Grilled Sandwich" data-item-price="90" class="qty-inc w-8 h-8 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-mono">+</button>
+                </div>
+              </div>
+            </article>
+
+            <!-- Menu Item 4 -->
+            <article class="h-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm">
+              <div>
+                <div class="flex items-start justify-between gap-gutter-sm">
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Cold Coffee Flask (300ml)</h3>
+                  <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface tabular-nums">₹75</span>
+                </div>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant mt-1">Chilled blended espresso with jaggery syrup.</p>
+              </div>
+              <div class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-secondary">In stock</span>
+                <div class="flex items-center gap-2">
+                  <button type="button" data-item-id="cold-coffee" data-item-name="Cold Coffee Flask" data-item-price="75" class="qty-dec w-8 h-8 rounded border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low font-mono">−</button>
+                  <span data-qty-display="cold-coffee" class="font-mono text-mono-md w-5 text-center tabular-nums">0</span>
+                  <button type="button" data-item-id="cold-coffee" data-item-name="Cold Coffee Flask" data-item-price="75" class="qty-inc w-8 h-8 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-mono">+</button>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Right 4 Columns: Cart & Checkout (FR-CART-01, FR-ORD-01, FR-GRP-06, FR-PAY-01) -->
+        <aside aria-label="Your cart" class="lg:col-span-4 lg:sticky lg:top-24 rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-md shadow-sm">
+          <header class="flex items-center justify-between border-b border-light-outline-variant pb-gutter-sm">
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Your cart</h2>
+            <span id="cart-item-count" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">1 item</span>
+          </header>
+
+          <!-- Order Mode Toggle: Group vs Individual -->
+          <div class="grid grid-cols-2 gap-1 p-1 rounded bg-light-surface-container-low border border-light-outline-variant" role="radiogroup" aria-label="Order mode">
+            <button type="button" id="mode-group" aria-checked="true" class="py-2 px-2 rounded bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change">Group (₹14 fee)</button>
+            <button type="button" id="mode-individual" aria-checked="false" class="py-2 px-2 rounded text-light-on-surface-variant font-label text-label-sm hover:text-light-on-surface transition-colors duration-state-change">Solo (₹40 fee)</button>
+          </div>
+
+          <!-- Cart Items List -->
+          <div id="cart-lines" class="flex flex-col gap-gutter-sm text-body-md">
+            <div class="flex items-center justify-between">
+              <span>1 × Chai + 2 Samosas</span>
+              <span class="font-mono text-mono-sm tabular-nums">₹65</span>
+            </div>
+          </div>
+
+          <!-- Totals Breakdown -->
+          <div class="rounded bg-light-surface-container-low p-3 flex flex-col gap-1.5 border border-light-outline-variant">
+            <div class="flex items-center justify-between text-body-md text-light-on-surface-variant">
+              <span>Items subtotal</span>
+              <span id="subtotal-val" class="font-mono text-mono-sm tabular-nums">₹65</span>
+            </div>
+            <div class="flex items-center justify-between text-body-md text-light-secondary">
+              <span id="fee-label">Delivery share (3 joined)</span>
+              <span id="fee-val" class="font-mono text-mono-sm tabular-nums">₹14</span>
+            </div>
+            <div class="flex items-center justify-between pt-1.5 border-t border-light-outline-variant font-title text-title-md text-light-on-surface">
+              <span>Cash due at handover</span>
+              <span id="total-val" class="font-mono text-mono-md tabular-nums">₹79</span>
+            </div>
+          </div>
+
+          <button id="checkout-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full py-3 px-gutter-md rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">Confirm order (₹79)</span>
+          </button>
+
+          <p id="checkout-status" class="hidden text-label-sm text-light-secondary text-center">
+            Order confirmed! <a href="../customer-orders-web/CustomerOrdersWeb.html" class="underline font-semibold">View order &amp; OTP →</a>
+          </p>
+        </aside>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Notifications Popover -->
+  <div id="notif-popover" class="hidden fixed top-20 right-8 z-50 w-80 rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md shadow-sm flex flex-col gap-gutter-sm" role="dialog" aria-label="Notifications">
+    <div class="flex items-center justify-between">
+      <span class="font-title text-title-md text-light-on-surface">Notifications</span>
+      <button id="close-notif" type="button" class="text-label-sm text-light-primary">Close</button>
+    </div>
+    <div class="p-2.5 rounded bg-light-surface-container-low border border-light-outline-variant text-body-md">
+      <p class="font-semibold text-light-on-surface">@ananya_k invited you</p>
+      <p class="text-light-on-surface-variant text-label-sm">Chai Point Canteen • North Gate • 12m left</p>
+    </div>
+    <div class="p-2.5 rounded bg-light-surface-container-low border border-light-outline-variant text-body-md">
+      <p class="font-semibold text-light-on-surface">Order #RIT-1042 packed</p>
+      <p class="text-light-on-surface-variant text-label-sm">Waiting for delivery worker assignment</p>
+    </div>
+  </div>
+
+  <script data-stitch-original-script="ad75c689f70e657a===../../images/masala_chai_snacks.jpg|||abdb4497fe19ee7b===../../images/hyderabadi_biryani_bowl.jpg|||2aadbd1cbb3d4159===../../images/masala_dosa_tiffin.jpg">
+    (function () {
+      const state = {
+        mode: 'group',
+        items: {
+          'chai-combo': { name: 'Chai + 2 Samosas', price: 65, qty: 1 },
+          'bun-maska': { name: 'Butter Bun Maska', price: 35, qty: 0 },
+          'paneer-sandwich': { name: 'Paneer Grilled Sandwich', price: 90, qty: 0 },
+          'cold-coffee': { name: 'Cold Coffee Flask', price: 75, qty: 0 }
+        }
+      };
+
+      function renderCart() {
+        let count = 0;
+        let subtotal = 0;
+        const lines = [];
+        Object.keys(state.items).forEach((id) => {
+          const it = state.items[id];
+          const disp = document.querySelector(`[data-qty-display="${id}"]`);
+          if (disp) disp.textContent = String(it.qty);
+          if (it.qty > 0) {
+            count += it.qty;
+            subtotal += it.qty * it.price;
+            lines.push(`<div class="flex items-center justify-between"><span>${it.qty} × ${it.name}</span><span class="font-mono text-mono-sm tabular-nums">₹${it.qty * it.price}</span></div>`);
+          }
+        });
+
+        const fee = count === 0 ? 0 : (state.mode === 'group' ? 14 : 40);
+        const total = subtotal + fee;
+
+        document.getElementById('cart-badge').textContent = String(count);
+        document.getElementById('cart-item-count').textContent = `${count} item${count === 1 ? '' : 's'}`;
+        document.getElementById('cart-lines').innerHTML = lines.length ? lines.join('') : '<p class="text-light-on-surface-variant text-label-sm">Add items from the menu to start.</p>';
+        document.getElementById('subtotal-val').textContent = `₹${subtotal}`;
+        document.getElementById('fee-label').textContent = state.mode === 'group' ? 'Delivery share (3 joined)' : 'Solo delivery fee';
+        document.getElementById('fee-val').textContent = `₹${fee}`;
+        document.getElementById('total-val').textContent = `₹${total}`;
+        document.getElementById('checkout-btn').querySelector('span').textContent = `Confirm order (₹${total})`;
+        document.getElementById('checkout-btn').disabled = count === 0;
+      }
+
+      document.querySelectorAll('.qty-inc').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-item-id');
+          state.items[id].qty += 1;
+          renderCart();
+        });
+      });
+
+      document.querySelectorAll('.qty-dec').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-item-id');
+          if (state.items[id].qty > 0) state.items[id].qty -= 1;
+          renderCart();
+        });
+      });
+
+      const modeGroup = document.getElementById('mode-group');
+      const modeSolo = document.getElementById('mode-individual');
+      modeGroup.addEventListener('click', () => {
+        state.mode = 'group';
+        modeGroup.className = 'py-2 px-2 rounded bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change';
+        modeSolo.className = 'py-2 px-2 rounded text-light-on-surface-variant font-label text-label-sm hover:text-light-on-surface transition-colors duration-state-change';
+        renderCart();
+      });
+      modeSolo.addEventListener('click', () => {
+        state.mode = 'individual';
+        modeSolo.className = 'py-2 px-2 rounded bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change';
+        modeGroup.className = 'py-2 px-2 rounded text-light-on-surface-variant font-label text-label-sm hover:text-light-on-surface transition-colors duration-state-change';
+        renderCart();
+      });
+
+      document.getElementById('checkout-btn').addEventListener('click', () => {
+        document.getElementById('checkout-status').classList.remove('hidden');
+      });
+
+      const restInfo = {
+        chai: { title: 'Chai Point Canteen', img: 'https://lh3.googleusercontent.com/aida/ALJJyrAHaoU4SfHVD_G7sVuH7eNxKX04TMChfUkmW6T8p5a61pgXDaa1nO01bGNg7fJT10RocrqB2GnhvXGUKrC-0vu2bD8uS4PBshRyy-hAfIFvKEaKbOQ-MC_-R64m5LF2OwkvmSRmPmb-jwf0smRQM8LbEzTqE8GdD7AUCGBTBjv26up1JiybdvxV9MitHcgIlVVPmtUuABcTtfO-gAKoibe5Q4xCTG-c4WPxdBvYxiF0-iYFHV4WKyU3VuGrOb4', meta: "15–20 mins • Delivery fee ₹40 (split ₹14 in @ananya_k's group)" },
+        nizam: { title: 'Nizam Campus Kitchen', img: 'https://lh3.googleusercontent.com/aida/ALJJyrDukvFOip3WOUtkO_ZfAw9tN7Bz0fea1yalXc6SYYhFicJBbJJqR_goO-FG4dkzh5G5IDOtmShnVwttpnGSqup3VHMwML38CpIuLZkY1J5pTTZPdggu0xLpz9MxZmdUxfJS9onVj5CwoEmoWAYBfgiSQtN_g5wqAdwAsX1bmNudH6Gr3_Ve2hMDqFw-X8i2gjnAgSK6a2gLV_LHYolXLPzfCdjkdqpHNGJIzQXkZed7-YBs-L8tHVkiy5BZIf_s_i00RQ', meta: '25–30 mins • Delivery fee ₹50 • Cash on delivery' },
+        madras: { title: 'Madras Tiffin House', img: 'https://lh3.googleusercontent.com/aida/ALJJyrDOXpYorNSGlPdXQlrPdf4DrAH29-18UYzW-Ol7ZjH9Azol9N_pQc7zVW53ciJ6hkNjgNGmnNfDqbKX897oy6sNyABJpwTr-vH9rgp1L8xznsp4IYxwLmAZezAqVJOdnsZcQ1jM6RWBUEkMXyiVHPi7ZlYZvw4KgwmhHEmURiKIbpPMRtbJqDaTP5E0IilRJI85g61b06stHt3bsjZ6_qSZXYu5HYSNWJfQxY2acQNyB-LeUVKxLK8PyFfh5lY', meta: '15–20 mins • Delivery fee ₹30 • Cash on delivery' }
+      };
+      document.querySelectorAll('.rest-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const key = tab.getAttribute('data-rest');
+          document.querySelectorAll('.rest-tab').forEach((t) => {
+            t.className = t === tab
+              ? 'rest-tab px-4 py-2 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change'
+              : 'rest-tab px-4 py-2 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant font-label text-label-sm hover:bg-light-surface-container-low transition-colors duration-state-change';
+          });
+          document.getElementById('active-rest-title').textContent = restInfo[key].title;
+          document.getElementById('active-rest-img').src = restInfo[key].img;
+          document.getElementById('active-rest-meta').textContent = restInfo[key].meta;
+        });
+      });
+
+      const notifBtn = document.getElementById('notif-btn');
+      const notifPopover = document.getElementById('notif-popover');
+      notifBtn.addEventListener('click', () => notifPopover.classList.toggle('hidden'));
+      document.getElementById('close-notif').addEventListener('click', () => notifPopover.classList.add('hidden'));
+
+      renderCart();
+    })();
+  </script>
+
+
+</body></html>

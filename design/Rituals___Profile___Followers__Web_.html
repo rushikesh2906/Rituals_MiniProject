@@ -1,0 +1,294 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rituals — Profile &amp; Followers (Web)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="0b67d031831f4245===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#95002A',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#BE123C',
+        'light-on-primary-container': '#FFD0D2',
+        'light-secondary': '#006A63',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#99EFE5',
+        'light-on-secondary-container': '#006F67',
+        'light-tertiary': '#00524B',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#006C63',
+        'light-on-tertiary-container': '#97EADE',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FFF8F7',
+        'light-on-background': '#271718',
+        'light-surface': '#FFF8F7',
+        'light-surface-dim': '#F0D3D4',
+        'light-surface-bright': '#FFF8F7',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FFF0F0',
+        'light-surface-container': '#FFE9E9',
+        'light-surface-container-high': '#FFE1E2',
+        'light-surface-container-highest': '#F9DCDC',
+        'light-on-surface': '#271718',
+        'light-surface-variant': '#FFDADB',
+        'light-on-surface-variant': '#5B4041',
+        'light-outline': '#8F6F70',
+        'light-outline-variant': '#E3BDBF',
+        'light-inverse-surface': '#3E2C2D',
+        'light-inverse-on-surface': '#FFEDEC',
+        'light-inverse-primary': '#FFB2B7',
+        'dark-primary': '#FFB2B7',
+        'dark-on-primary': '#67001B',
+        'dark-primary-container': '#BE123C',
+        'dark-on-primary-container': '#FFD0D2',
+        'dark-secondary': '#80D5CB',
+        'dark-on-secondary': '#003733',
+        'dark-secondary-container': '#007068',
+        'dark-on-secondary-container': '#9AF0E5',
+        'dark-tertiary': '#82D5CA',
+        'dark-on-tertiary': '#003732',
+        'dark-tertiary-container': '#006C63',
+        'dark-on-tertiary-container': '#97EADE',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#1E0F10',
+        'dark-on-background': '#F9DCDC',
+        'dark-surface': '#1E0F10',
+        'dark-surface-dim': '#1E0F10',
+        'dark-surface-bright': '#473435',
+        'dark-surface-container-lowest': '#180A0B',
+        'dark-surface-container-low': '#271718',
+        'dark-surface-container': '#2B1B1C',
+        'dark-surface-container-high': '#372626',
+        'dark-surface-container-highest': '#423031',
+        'dark-on-surface': '#F9DCDC',
+        'dark-surface-variant': '#5B4041',
+        'dark-on-surface-variant': '#E3BDBF',
+        'dark-outline': '#AA888A',
+        'dark-outline-variant': '#5B4041',
+        'dark-inverse-surface': '#F9DCDC',
+        'dark-inverse-on-surface': '#3E2C2D',
+        'dark-inverse-primary': '#BB0F3A',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Syne"', 'sans-serif'],
+        'headline': ['"Syne"', 'sans-serif'],
+        'title': ['"Manrope"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'label': ['"Manrope"', 'sans-serif'],
+        'mono': ['"Fira Code"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600&amp;family=Manrope:wght@400;600;700&amp;family=Syne:wght@700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+
+  <div class="min-h-screen bg-light-surface flex flex-col">
+
+    <!-- Top Desktop Navigation Header (Shell Parity) -->
+    <header class="sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center justify-center w-10 h-10 rounded bg-light-primary text-light-on-primary font-display text-title-lg" aria-hidden="true">R</span>
+          <div class="flex flex-col">
+            <span data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface leading-none">Rituals</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">@aarav_24 • North Campus</span>
+          </div>
+        </div>
+
+        <nav aria-label="Primary navigation" class="flex items-center gap-gutter-lg">
+          <a href="../customer-home-web/CustomerHomeWeb.html" class="inline-flex items-center gap-1.5 text-light-on-surface-variant hover:text-light-on-surface pb-1 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">home</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Home</span>
+          </a>
+          <a href="../customer-restaurants-web/CustomerRestaurantsWeb.html" class="inline-flex items-center gap-1.5 text-light-on-surface-variant hover:text-light-on-surface pb-1 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">storefront</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Restaurants</span>
+          </a>
+          <a href="../customer-groups-web/CustomerGroupsWeb.html" class="inline-flex items-center gap-1.5 text-light-on-surface-variant hover:text-light-on-surface pb-1 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">groups</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Groups</span>
+          </a>
+          <a href="../customer-orders-web/CustomerOrdersWeb.html" class="inline-flex items-center gap-1.5 text-light-on-surface-variant hover:text-light-on-surface pb-1 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">receipt_long</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Orders</span>
+          </a>
+          <a href="../customer-profile-web/CustomerProfileWeb.html" aria-current="page" class="inline-flex items-center gap-1.5 text-light-primary border-b-2 border-light-primary pb-1">
+            <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">person</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Profile</span>
+          </a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-sm">
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications" class="relative inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">notifications</span>
+          </button>
+          <a href="../customer-restaurants-web/CustomerRestaurantsWeb.html" aria-label="Open cart" class="relative inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">shopping_bag</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-gutter-lg py-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+      <!-- Left 5 Columns: Student Identity Card (FR-AUTH-02, FR-USER-01, FR-AUTH-04) -->
+      <section aria-label="Your student profile" class="lg:col-span-5 rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <span class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-light-primary text-light-on-primary font-display text-headline-md">AS</span>
+          <div>
+            <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Aarav Sharma</h1>
+            <p class="font-mono text-mono-sm text-light-secondary">@aarav_24 • Email OTP verified</p>
+          </div>
+        </div>
+        <div class="rounded bg-light-surface-container-low p-3 flex flex-col gap-1.5 text-body-md">
+          <div class="flex justify-between">
+            <span class="text-light-on-surface-variant">Campus</span>
+            <span class="font-semibold text-light-on-surface">North Campus College</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-light-on-surface-variant">Email</span>
+            <span class="font-mono text-mono-sm text-light-on-surface">aarav.24@campus.edu</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-light-on-surface-variant">Total delivery saved</span>
+            <span class="font-mono text-mono-sm text-light-secondary tabular-nums">₹286</span>
+          </div>
+        </div>
+        <button id="logout-btn" type="button" class="w-full py-2.5 px-4 rounded border border-light-outline-variant text-light-error font-label text-label-lg hover:bg-light-error-container transition-colors duration-state-change">Sign out &amp; revoke session</button>
+      </section>
+
+      <!-- Right 7 Columns: Public ID Lookup & Followers (FR-USER-01, FR-USER-02) -->
+      <section aria-label="Friends and followers" class="lg:col-span-7 flex flex-col gap-gutter-md">
+        <div class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+          <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Find friends by public ID</h2>
+          <form id="lookup-form" class="flex items-center gap-gutter-sm">
+            <input id="lookup-input" type="text" placeholder="Enter exact public ID (e.g., @priya_s)" class="flex-1 rounded border-light-outline-variant bg-light-surface-container-lowest text-body-md text-light-on-surface focus:border-light-primary focus:ring-0">
+            <button type="submit" class="px-4 py-2 rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container">Lookup</button>
+          </form>
+          <p id="lookup-result" class="hidden text-label-sm text-light-secondary"></p>
+        </div>
+
+        <div class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+          <h3 class="font-title text-title-md text-light-on-surface">Following (3)</h3>
+          <div class="flex flex-col divide-y divide-light-outline-variant">
+            <div class="py-2.5 flex items-center justify-between">
+              <div>
+                <p class="font-semibold text-light-on-surface">Ananya Kulkarni</p>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant">@ananya_k</span>
+              </div>
+              <button type="button" class="follow-toggle px-3 py-1.5 rounded border border-light-outline-variant font-label text-label-sm text-light-on-surface hover:bg-light-surface-container-low">Following</button>
+            </div>
+            <div class="py-2.5 flex items-center justify-between">
+              <div>
+                <p class="font-semibold text-light-on-surface">Rohan Mehta</p>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant">@rohan_m</span>
+              </div>
+              <button type="button" class="follow-toggle px-3 py-1.5 rounded border border-light-outline-variant font-label text-label-sm text-light-on-surface hover:bg-light-surface-container-low">Following</button>
+            </div>
+            <div class="py-2.5 flex items-center justify-between">
+              <div>
+                <p class="font-semibold text-light-on-surface">Priya Nair</p>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant">@priya_s</span>
+              </div>
+              <button type="button" class="follow-toggle px-3 py-1.5 rounded border border-light-outline-variant font-label text-label-sm text-light-on-surface hover:bg-light-surface-container-low">Following</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      document.querySelectorAll('.follow-toggle').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const isFollowing = btn.textContent.trim() === 'Following';
+          btn.textContent = isFollowing ? 'Follow' : 'Following';
+          btn.className = isFollowing
+            ? 'follow-toggle px-3 py-1.5 rounded bg-light-primary text-light-on-primary font-label text-label-sm'
+            : 'follow-toggle px-3 py-1.5 rounded border border-light-outline-variant font-label text-label-sm text-light-on-surface hover:bg-light-surface-container-low';
+        });
+      });
+
+      document.getElementById('lookup-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = (document.getElementById('lookup-input').value || '').trim();
+        const res = document.getElementById('lookup-result');
+        res.classList.remove('hidden');
+        res.textContent = val ? `Found ${val} — North Campus College` : 'Enter an exact public ID to search.';
+      });
+
+      document.getElementById('logout-btn').addEventListener('click', (e) => {
+        e.currentTarget.textContent = 'Session revoked — Redirecting to login OTP...';
+      });
+    })();
+  </script>
+
+
+</body></html>
