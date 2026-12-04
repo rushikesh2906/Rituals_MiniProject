@@ -13,7 +13,7 @@ import { WorkerConsole } from './components/roles/WorkerConsole';
 import { RitualsProvider, useRituals } from './store/ritualsStore';
 import type { UserRole } from './types/rituals';
 
-type RestrictedRole = Extract<UserRole, 'admin' | 'manager'>;
+type RestrictedRole = Extract<UserRole, 'admin' | 'manager' | 'worker'>;
 
 const RitualsWorkspace: React.FC<{ requiredRole?: RestrictedRole; showAuth: boolean }> = ({
   requiredRole,
@@ -30,13 +30,18 @@ const RitualsWorkspace: React.FC<{ requiredRole?: RestrictedRole; showAuth: bool
   }
 
   if (requiredRole && currentUser.role !== requiredRole) {
-    const workspacePath = currentUser.role === 'manager' ? '/restaurant-login' : '/';
-    const workspaceLabel =
-      currentUser.role === 'manager'
-        ? 'Open manager sign-in'
-        : currentUser.role === 'customer'
-          ? 'Open student sign-in'
-          : `Open ${currentUser.role} workspace`;
+    const workspacePath = {
+      customer: '/login',
+      manager: '/restaurant-login',
+      worker: '/worker-login',
+      admin: '/admin',
+    }[currentUser.role];
+    const workspaceLabel = {
+      customer: 'Open student sign-in',
+      manager: 'Open restaurant manager sign-in',
+      worker: 'Open delivery worker sign-in',
+      admin: 'Open administrator sign-in',
+    }[currentUser.role];
 
     return (
       <main className="min-h-screen bg-light-surface flex items-center justify-center p-6">
@@ -85,7 +90,13 @@ const RitualsWorkspace: React.FC<{ requiredRole?: RestrictedRole; showAuth: bool
 export default function App() {
   const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
   const requiredRole: RestrictedRole | undefined =
-    pathname === '/admin' ? 'admin' : pathname === '/restaurant-login' ? 'manager' : undefined;
+    pathname === '/admin'
+      ? 'admin'
+      : pathname === '/restaurant-login'
+        ? 'manager'
+        : pathname === '/worker-login'
+          ? 'worker'
+          : undefined;
   const showAuth = pathname === '/login';
 
   return (

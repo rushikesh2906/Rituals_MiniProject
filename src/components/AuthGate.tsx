@@ -4,7 +4,7 @@ import type { UserRole } from '../types/rituals';
 import { apiRequest } from '../utils/api';
 
 interface AuthGateProps {
-  requiredRole?: Extract<UserRole, 'admin' | 'manager'>;
+  requiredRole?: Extract<UserRole, 'admin' | 'manager' | 'worker'>;
 }
 
 export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
@@ -161,6 +161,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
                     : 'Administrator sign in'
                   : requiredRole === 'manager'
                     ? 'Restaurant manager sign in'
+                    : requiredRole === 'worker'
+                      ? 'Delivery worker sign in'
                     : 'Rituals Campus Access'}
               </h1>
               <p className="text-sm text-light-on-surface-variant">
@@ -439,7 +441,9 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
             {requiredRole
               ? requiredRole === 'admin'
                 ? 'Administrator access'
-                : 'Restaurant manager access'
+                : requiredRole === 'manager'
+                  ? 'Restaurant manager access'
+                  : 'Delivery worker access'
               : 'Your campus account'}
           </h2>
           <p className="text-xs text-light-on-surface-variant">

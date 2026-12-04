@@ -40,12 +40,27 @@ export const PublicCatalogView: React.FC = () => {
               </span>
             </span>
           </a>
-          <a
-            href="/login"
-            className="rounded bg-light-primary px-4 py-2.5 text-sm font-semibold text-light-on-primary transition-colors hover:bg-light-primary-container"
-          >
-            Sign in to order
-          </a>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="role-login" className="sr-only">
+              Choose account type to sign in
+            </label>
+            <select
+              id="role-login"
+              defaultValue=""
+              onChange={(event) => {
+                if (event.target.value) window.location.assign(event.target.value);
+              }}
+              className="max-w-52 rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2.5 text-sm font-semibold text-light-on-surface focus:border-light-primary focus:outline-none"
+            >
+              <option value="" disabled>
+                Sign in as…
+              </option>
+              <option value="/login">Student</option>
+              <option value="/worker-login">Delivery worker</option>
+              <option value="/restaurant-login">Restaurant manager</option>
+              <option value="/admin">Administrator</option>
+            </select>
+          </div>
         </div>
       </header>
 

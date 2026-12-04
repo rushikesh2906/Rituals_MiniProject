@@ -11,6 +11,10 @@
     {
       "source": "/restaurant-login",
       "destination": "/"
+    },
+    {
+      "source": "/worker-login",
+      "destination": "/"
     }
   ]
 }
