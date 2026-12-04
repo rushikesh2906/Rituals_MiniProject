@@ -1,17 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import {
-  createSeedAudit,
-  createSeedGroups,
-  createSeedIssues,
-  createSeedNotifications,
-  createSeedOrders,
-  SEED_ADS,
-  SEED_FOLLOWS,
-  SEED_PRODUCTS,
-  SEED_RESTAURANTS,
-  SEED_USERS,
-  TENANTS,
-} from '../data/seedData';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type {
   AdminTab,
   AppNotification,
@@ -33,6 +20,7 @@ import type {
   UserRole,
   WorkerTab,
 } from '../types/rituals';
+import { apiRequest, clearAuthTokens, getAccessToken, saveAuthTokens } from '../utils/api';
 import { generateRequestId, splitIntegerPaise } from '../utils/money';
 
 interface ActionResult<T = void> {
@@ -53,6 +41,11 @@ interface CartState {
 interface RitualsContextValue {
   nowMs: number;
   tenants: Tenant[];
+  tenantsLoading: boolean;
+  tenantLoadError: string;
+  retryLoadTenants: () => void;
+  catalogLoading: boolean;
+  catalogError: string;
   session: AuthSession;
   currentUser: User;
   activeTenant: Tenant;
@@ -95,12 +88,11 @@ interface RitualsContextValue {
   cart: CartState;
 
   // Auth & Role Switching
-  loginDemoUser: (userId: string) => ActionResult;
-  registerWithEmail: (name: string, email: string, publicId: string, tenantId: string) => ActionResult<{ demoOtp: string; pendingUserId: string }>;
-  requestLoginOtp: (email: string) => ActionResult<{ demoOtp: string; userId: string }>;
-  verifyEmailOtp: (userId: string, otp: string) => ActionResult;
+  registerWithEmail: (name: string, email: string, publicId: string, tenantId: string, password: string) => Promise<ActionResult<{ demoOtp?: string; pendingUserId: string }>>;
+  requestLoginOtp: (email: string, password: string) => Promise<ActionResult<{ demoOtp?: string; userId: string }>>;
+  resendEmailOtp: (email: string) => Promise<ActionResult<{ demoOtp?: string; userId: string }>>;
+  verifyEmailOtp: (userId: string, otp: string) => Promise<ActionResult>;
   logout: () => void;
-  switchTenant: (tenantId: string) => ActionResult;
 
   // Profile & Social Graph
   lookupPublicProfile: (exactPublicId: string) => User | null;
@@ -147,10 +139,27 @@ interface RitualsContextValue {
   setExtraChargePaise: (paise: number) => ActionResult;
   updateAd: (adId: string, updates: Partial<Pick<CampusAd, 'kicker' | 'headline' | 'body' | 'ctaLabel' | 'active'>>) => ActionResult;
   resolveSupportIssue: (issueId: string) => ActionResult;
-  resetDemoState: () => void;
 }
 
 const RitualsContext = createContext<RitualsContextValue | null>(null);
+
+const EMPTY_USER: User = {
+  id: '',
+  publicId: '',
+  name: '',
+  initials: '',
+  email: '',
+  role: 'customer',
+  tenantId: '',
+  status: 'pending',
+  emailVerified: false,
+};
+
+const EMPTY_TENANT: Tenant = { id: '', name: '', shortName: '' };
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'The request failed unexpectedly.';
+}
 
 function computeGroupOrder(
   group: GroupOrder,
@@ -209,63 +218,144 @@ function computeGroupOrder(
 
 export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  const [users, setUsers] = useState<User[]>(SEED_USERS);
-  const [follows, setFollows] = useState<FollowEdge[]>(SEED_FOLLOWS);
-  const [restaurants, setRestaurants] = useState<Restaurant[]>(SEED_RESTAURANTS);
-  const [products, setProducts] = useState<Product[]>(SEED_PRODUCTS);
-  const [groups, setGroups] = useState<GroupOrder[]>(() => createSeedGroups(Date.now()));
-  const [orders, setOrders] = useState<Order[]>(() => createSeedOrders(Date.now()));
-  const [notifications, setNotifications] = useState<AppNotification[]>(() => createSeedNotifications(Date.now()));
-  const [ads, setAds] = useState<CampusAd[]>(SEED_ADS);
-  const [issues, setIssues] = useState<SupportIssue[]>(() => createSeedIssues(Date.now()));
-  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>(() => createSeedAudit(Date.now()));
-  const [extraChargeByTenant, setExtraChargeByTenant] = useState<Record<string, number>>({
-    'north-campus': 0,
-    'south-eng': 500,
-  });
-  const [orderSeq, setOrderSeq] = useState<number>(1046);
-  const [pendingOtpStore, setPendingOtpStore] = useState<Record<string, { code: string; expiresAtMs: number; used: boolean }>>({});
+  const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [tenantsLoading, setTenantsLoading] = useState(true);
+  const [tenantLoadError, setTenantLoadError] = useState('');
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState('');
+  const [users, setUsers] = useState<User[]>([]);
+  const [follows, setFollows] = useState<FollowEdge[]>([]);
+  const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [groups, setGroups] = useState<GroupOrder[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [ads, setAds] = useState<CampusAd[]>([]);
+  const [issues, setIssues] = useState<SupportIssue[]>([]);
+  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
+  const [extraChargeByTenant, setExtraChargeByTenant] = useState<Record<string, number>>({});
+  const [orderSeq, setOrderSeq] = useState<number>(1);
   const [processedIdempotencyKeys, setProcessedIdempotencyKeys] = useState<Record<string, Order>>({});
 
   const [session, setSession] = useState<AuthSession>({
-    authenticated: true,
-    userId: 'u-aarav',
-    tenantId: 'north-campus',
-    jwtExpiresAtMs: Date.now() + 2 * 60 * 60 * 1000,
+    authenticated: false,
+    userId: '',
+    tenantId: '',
+    jwtExpiresAtMs: 0,
   });
 
   const [customerTab, setCustomerTab] = useState<CustomerTab>('home');
   const [managerTab, setManagerTab] = useState<ManagerTab>('orders');
   const [workerTab, setWorkerTab] = useState<WorkerTab>('assigned');
   const [adminTab, setAdminTab] = useState<AdminTab>('users');
-  const [selectedRestaurantId, setSelectedRestaurantId] = useState<string>('rest-chai');
+  const [selectedRestaurantId, setSelectedRestaurantId] = useState<string>('');
 
   const [cart, setCart] = useState<CartState>({
-    restaurantId: 'rest-chai',
-    mode: 'group',
-    groupId: 'grp-chai-evening',
-    meetingPoint: 'North Gate Hostel',
-    items: [
-      {
-        productId: 'chai-combo',
-        name: 'Kulhad Masala Chai + 2 Samosas',
-        unitPricePaise: 6500,
-        qty: 1,
-      },
-    ],
-    lastValidatedPriceSnapshot: {
-      'chai-combo': 6500,
-    },
+    restaurantId: '',
+    mode: 'individual',
+    meetingPoint: '',
+    items: [],
+    lastValidatedPriceSnapshot: {},
   });
 
+  const loadTenants = useCallback(async () => {
+    setTenantsLoading(true);
+    setTenantLoadError('');
+    try {
+      const data = await apiRequest<Array<Pick<Tenant, 'id' | 'name' | 'shortName'>>>('/tenants');
+      setTenants(data.map(({ id, name, shortName }) => ({ id, name, shortName })));
+    } catch (error) {
+      setTenantLoadError(getErrorMessage(error));
+    } finally {
+      setTenantsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadTenants();
+    const token = getAccessToken();
+    if (!token) return;
+
+    let active = true;
+    void apiRequest<{ user: User; tenant: Tenant }>('/auth/me', { authenticated: true })
+      .then(({ user, tenant }) => {
+        if (!active) return;
+        setUsers([user]);
+        setTenants((previous) =>
+          previous.some((item) => item.id === tenant.id) ? previous : [...previous, tenant]
+        );
+        setSession({
+          authenticated: true,
+          userId: user.id,
+          tenantId: tenant.id,
+          jwtExpiresAtMs: Date.now() + 15 * 60 * 1000,
+        });
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        clearAuthTokens();
+        setTenantLoadError(getErrorMessage(error));
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [loadTenants]);
+
+  useEffect(() => {
+    if (!session.authenticated) return;
+    let active = true;
+
+    const loadCatalog = async () => {
+      setCatalogLoading(true);
+      setCatalogError('');
+      try {
+        const data = await apiRequest<{
+          restaurants: Restaurant[];
+          products: Product[];
+          extraChargePaise: number;
+          activeAd: CampusAd | null;
+        }>('/restaurants', { authenticated: true });
+        if (!active) return;
+        setRestaurants(data.restaurants);
+        setProducts(data.products);
+        setAds(data.activeAd ? [data.activeAd] : []);
+        setExtraChargeByTenant((previous) => ({
+          ...previous,
+          [session.tenantId]: data.extraChargePaise,
+        }));
+        const firstRestaurant = data.restaurants[0];
+        if (firstRestaurant) {
+          setSelectedRestaurantId(firstRestaurant.id);
+          setCart((previous) => ({
+            ...previous,
+            restaurantId: firstRestaurant.id,
+            items: [],
+            groupId: undefined,
+            lastValidatedPriceSnapshot: {},
+          }));
+        }
+      } catch (error) {
+        if (active) setCatalogError(getErrorMessage(error));
+      } finally {
+        if (active) setCatalogLoading(false);
+      }
+    };
+
+    void loadCatalog();
+    return () => {
+      active = false;
+    };
+  }, [session.authenticated, session.userId, session.tenantId]);
+
   const currentUser = useMemo(
-    () => users.find((u) => u.id === session.userId) ?? users[0],
+    () => users.find((u) => u.id === session.userId) ?? EMPTY_USER,
     [users, session.userId]
   );
 
   const activeTenant = useMemo(
-    () => TENANTS.find((t) => t.id === session.tenantId) ?? TENANTS[0],
-    [session.tenantId]
+    () => tenants.find((t) => t.id === session.tenantId) ?? tenants[0] ?? EMPTY_TENANT,
+    [tenants, session.tenantId]
   );
 
   const extraChargePaise = extraChargeByTenant[activeTenant.id] ?? 0;
@@ -389,162 +479,93 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   // Actions
-  const loginDemoUser = (userId: string): ActionResult => {
-    const target = users.find((u) => u.id === userId);
-    if (!target) return { ok: false, error: 'Account not found.' };
-    if (target.status === 'suspended') {
-      appendAudit(target, 'LOGIN_ATTEMPT', target.id, 'denied', 'Account suspended');
-      return { ok: false, error: 'Account is suspended by administrator.' };
-    }
-    setSession({
-      authenticated: true,
-      userId: target.id,
-      tenantId: target.tenantId,
-      jwtExpiresAtMs: Date.now() + 2 * 60 * 60 * 1000,
-    });
-    const firstTenantRest = restaurants.find((r) => r.tenantId === target.tenantId && r.active);
-    if (firstTenantRest) {
-      setSelectedRestaurantId(firstTenantRest.id);
-      setCart((prev) => ({
-        ...prev,
-        restaurantId: firstTenantRest.id,
-        items: [],
-        groupId: undefined,
-      }));
-    }
-    appendAudit(target, 'SESSION_AUTHENTICATED', target.id, 'success');
-    return { ok: true };
-  };
-
-  const registerWithEmail = (
+  const registerWithEmail = async (
     name: string,
     email: string,
     publicIdRaw: string,
-    tenantId: string
-  ): ActionResult<{ demoOtp: string; pendingUserId: string }> => {
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanPublicId = publicIdRaw.trim().startsWith('@')
+    tenantId: string,
+    password: string
+  ): Promise<ActionResult<{ demoOtp?: string; pendingUserId: string }>> => {
+    const publicId = publicIdRaw.trim().startsWith('@')
       ? publicIdRaw.trim().toLowerCase()
       : `@${publicIdRaw.trim().toLowerCase()}`;
-    if (!name.trim() || !cleanEmail.includes('@') || cleanPublicId.length < 3) {
-      return { ok: false, error: 'Provide full name, valid email, and public ID.' };
+    try {
+      const data = await apiRequest<{ pendingUserId: string; demoOtp?: string }>('/auth/register', {
+        method: 'POST',
+        body: { name, email, publicId, tenantId, password },
+      });
+      return { ok: true, data };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
     }
-    if (users.some((u) => u.email.toLowerCase() === cleanEmail)) {
-      return { ok: false, error: 'Email already registered.' };
-    }
-    if (users.some((u) => u.publicId.toLowerCase() === cleanPublicId)) {
-      return { ok: false, error: 'Public ID already claimed.' };
-    }
-    const initials = name
-      .trim()
-      .split(/\s+/)
-      .map((s) => s[0]?.toUpperCase() ?? '')
-      .slice(0, 2)
-      .join('');
-    const newUser: User = {
-      id: `u-${Date.now()}`,
-      publicId: cleanPublicId,
-      name: name.trim(),
-      initials: initials || 'ST',
-      email: cleanEmail,
-      role: 'customer',
-      tenantId,
-      status: 'pending',
-      emailVerified: false,
-    };
-    const otp = String(100000 + Math.floor(Math.random() * 900000));
-    setUsers((prev) => [...prev, newUser]);
-    setPendingOtpStore((prev) => ({
-      ...prev,
-      [newUser.id]: { code: otp, expiresAtMs: Date.now() + 5 * 60 * 1000, used: false },
-    }));
-    return { ok: true, data: { demoOtp: otp, pendingUserId: newUser.id } };
   };
 
-  const requestLoginOtp = (email: string): ActionResult<{ demoOtp: string; userId: string }> => {
-    const target = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
-    if (!target) {
-      return { ok: false, error: 'No account found with that email.' };
+  const requestLoginOtp = async (
+    email: string,
+    password: string
+  ): Promise<ActionResult<{ demoOtp?: string; userId: string }>> => {
+    try {
+      const data = await apiRequest<{ userId: string; demoOtp?: string }>('/auth/login-otp', {
+        method: 'POST',
+        body: { email, password },
+      });
+      return { ok: true, data };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
     }
-    if (target.status === 'suspended') {
-      appendAudit(target, 'OTP_REQUEST', target.id, 'denied', 'Account suspended');
-      return { ok: false, error: 'Account suspended by admin.' };
-    }
-    const otp = String(100000 + Math.floor(Math.random() * 900000));
-    setPendingOtpStore((prev) => ({
-      ...prev,
-      [target.id]: { code: otp, expiresAtMs: Date.now() + 5 * 60 * 1000, used: false },
-    }));
-    return { ok: true, data: { demoOtp: otp, userId: target.id } };
   };
 
-  const verifyEmailOtp = (userId: string, otp: string): ActionResult => {
-    const record = pendingOtpStore[userId];
-    const target = users.find((u) => u.id === userId);
-    if (!target || !record) {
-      return { ok: false, error: 'No active OTP challenge. Request a new OTP.' };
+  const resendEmailOtp = async (
+    email: string
+  ): Promise<ActionResult<{ demoOtp?: string; userId: string }>> => {
+    try {
+      const data = await apiRequest<{ userId: string; demoOtp?: string }>('/auth/resend-otp', {
+        method: 'POST',
+        body: { email },
+      });
+      return { ok: true, data };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
     }
-    if (record.used) {
-      appendAudit(target, 'EMAIL_OTP_REPLAY', target.id, 'failed', 'Replayed OTP rejected');
-      return { ok: false, error: 'OTP already used. Request a fresh code.' };
-    }
-    if (Date.now() > record.expiresAtMs) {
-      appendAudit(target, 'EMAIL_OTP_EXPIRED', target.id, 'failed', 'OTP expired');
-      return { ok: false, error: 'OTP expired. Request resend.' };
-    }
-    if (record.code !== otp.trim()) {
-      appendAudit(target, 'EMAIL_OTP_INVALID', target.id, 'failed', 'Incorrect OTP');
-      return { ok: false, error: 'Incorrect 6-digit OTP.' };
-    }
+  };
 
-    setPendingOtpStore((prev) => ({
-      ...prev,
-      [userId]: { ...record, used: true },
-    }));
-    setUsers((prev) =>
-      prev.map((u) => (u.id === userId ? { ...u, status: 'active', emailVerified: true } : u))
-    );
-    setSession({
-      authenticated: true,
-      userId: target.id,
-      tenantId: target.tenantId,
-      jwtExpiresAtMs: Date.now() + 2 * 60 * 60 * 1000,
-    });
-    appendAudit(target, 'EMAIL_OTP_VERIFIED', target.id, 'success');
-    return { ok: true };
+  const verifyEmailOtp = async (userId: string, otp: string): Promise<ActionResult> => {
+    try {
+      const data = await apiRequest<{
+        accessToken: string;
+        refreshToken: string;
+        jwtExpiresAtMs: number;
+        user: User;
+        tenant: Tenant;
+      }>('/auth/verify-otp', {
+        method: 'POST',
+        body: { userId, otp },
+      });
+      saveAuthTokens(data);
+      setUsers([data.user]);
+      setTenants((previous) =>
+        previous.some((item) => item.id === data.tenant.id)
+          ? previous
+          : [...previous, data.tenant]
+      );
+      setSession({
+        authenticated: true,
+        userId: data.user.id,
+        tenantId: data.user.tenantId,
+        jwtExpiresAtMs: data.jwtExpiresAtMs,
+      });
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
+    }
   };
 
   const logout = () => {
-    appendAudit(currentUser, 'SESSION_REVOKED', currentUser.id, 'success');
-    setSession((prev) => ({ ...prev, authenticated: false }));
-  };
-
-  const switchTenant = (tenantId: string): ActionResult => {
-    // Architecture 03: Tenant switch requires membership validation; in demo we switch to matching tenant customer
-    const member = users.find(
-      (u) => u.tenantId === tenantId && u.role === 'customer' && u.status === 'active'
-    );
-    if (!member) {
-      return { ok: false, error: 'No active membership in selected campus tenant.' };
-    }
-    setSession({
-      authenticated: true,
-      userId: member.id,
-      tenantId,
-      jwtExpiresAtMs: Date.now() + 2 * 60 * 60 * 1000,
-    });
-    const firstRest = restaurants.find((r) => r.tenantId === tenantId && r.active);
-    if (firstRest) {
-      setSelectedRestaurantId(firstRest.id);
-      setCart({
-        restaurantId: firstRest.id,
-        mode: 'individual',
-        meetingPoint: 'Main Campus Gate',
-        items: [],
-        lastValidatedPriceSnapshot: {},
-      });
-    }
-    return { ok: true };
+    clearAuthTokens();
+    setUsers([]);
+    setRestaurants([]);
+    setProducts([]);
+    setSession({ authenticated: false, userId: '', tenantId: '', jwtExpiresAtMs: 0 });
   };
 
   const lookupPublicProfile = (exactPublicId: string): User | null => {
@@ -1255,23 +1276,16 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return { ok: true };
   };
 
-  const resetDemoState = () => {
-    const now = Date.now();
-    setUsers(SEED_USERS);
-    setFollows(SEED_FOLLOWS);
-    setRestaurants(SEED_RESTAURANTS);
-    setProducts(SEED_PRODUCTS);
-    setGroups(createSeedGroups(now));
-    setOrders(createSeedOrders(now));
-    setNotifications(createSeedNotifications(now));
-    setAds(SEED_ADS);
-    setIssues(createSeedIssues(now));
-    setAuditEvents(createSeedAudit(now));
-  };
-
   const value: RitualsContextValue = {
     nowMs,
-    tenants: TENANTS,
+    tenants,
+    tenantsLoading,
+    tenantLoadError,
+    retryLoadTenants: () => {
+      void loadTenants();
+    },
+    catalogLoading,
+    catalogError,
     session,
     currentUser,
     activeTenant,
@@ -1308,12 +1322,11 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     tenantAuditEvents,
     extraChargePaise,
     cart,
-    loginDemoUser,
     registerWithEmail,
     requestLoginOtp,
+    resendEmailOtp,
     verifyEmailOtp,
     logout,
-    switchTenant,
     lookupPublicProfile,
     toggleFollow,
     setCartRestaurant,
@@ -1342,7 +1355,6 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setExtraChargePaise,
     updateAd,
     resolveSupportIssue,
-    resetDemoState,
   };
 
   return <RitualsContext.Provider value={value}>{children}</RitualsContext.Provider>;

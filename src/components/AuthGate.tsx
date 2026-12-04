@@ -1,77 +1,107 @@
-import React, { useState } from 'react';
-import { getRoleDefaultLabel, useRituals } from '../store/ritualsStore';
+import React, { useEffect, useState } from 'react';
+import { useRituals } from '../store/ritualsStore';
 
 export const AuthGate: React.FC = () => {
-  const { users, tenants, loginDemoUser, registerWithEmail, requestLoginOtp, verifyEmailOtp } =
-    useRituals();
+  const {
+    tenants,
+    tenantsLoading,
+    tenantLoadError,
+    retryLoadTenants,
+    registerWithEmail,
+    requestLoginOtp,
+    resendEmailOtp,
+    verifyEmailOtp,
+  } = useRituals();
 
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [step, setStep] = useState<'credentials' | 'otp'>('credentials');
   const [name, setName] = useState('');
   const [publicId, setPublicId] = useState('');
-  const [email, setEmail] = useState('aarav.24@campus.edu');
-  const [password, setPassword] = useState('campus2026');
-  const [tenantId, setTenantId] = useState(tenants[0].id);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [tenantId, setTenantId] = useState('');
   const [pendingUserId, setPendingUserId] = useState('');
   const [otpInput, setOtpInput] = useState('');
   const [issuedDemoOtp, setIssuedDemoOtp] = useState('');
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const handleRequestOtp = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (!tenantId && tenants[0]) setTenantId(tenants[0].id);
+  }, [tenantId, tenants]);
+
+  const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setInfo('');
-    if (mode === 'register') {
-      const res = registerWithEmail(name, email, publicId, tenantId);
-      if (!res.ok || !res.data) {
-        setError(res.error ?? 'Registration failed.');
-        return;
+    setBusy(true);
+    try {
+      if (mode === 'register') {
+        const res = await registerWithEmail(name, email, publicId, tenantId, password);
+        if (!res.ok || !res.data) {
+          setError(res.error ?? 'Registration failed.');
+          return;
+        }
+        setPendingUserId(res.data.pendingUserId);
+        setIssuedDemoOtp(res.data.demoOtp ?? '');
+        setInfo(
+          res.data.demoOtp
+            ? 'Account created. Enter the test OTP below to verify your email.'
+            : 'Account created. Check your email for the 6-digit verification code.'
+        );
+      } else {
+        const res = await requestLoginOtp(email, password);
+        if (!res.ok || !res.data) {
+          setError(res.error ?? 'Could not send login OTP.');
+          return;
+        }
+        setPendingUserId(res.data.userId);
+        setIssuedDemoOtp(res.data.demoOtp ?? '');
+        setInfo(
+          res.data.demoOtp
+            ? 'Use the test OTP shown below.'
+            : 'A 6-digit verification code was sent to your email.'
+        );
       }
-      setPendingUserId(res.data.pendingUserId);
-      setIssuedDemoOtp(res.data.demoOtp);
-      setInfo('Account created as pending. Verify the 6-digit Email OTP below.');
       setStep('otp');
-    } else {
-      if (!password.trim()) {
-        setError('Password is required.');
-        return;
-      }
-      const res = requestLoginOtp(email);
-      if (!res.ok || !res.data) {
-        setError(res.error ?? 'Could not send login OTP.');
-        return;
-      }
-      setPendingUserId(res.data.userId);
-      setIssuedDemoOtp(res.data.demoOtp);
-      setInfo('6-digit Email OTP dispatched via SMTP outbox.');
-      setStep('otp');
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handleVerifyOtp = (e: React.FormEvent) => {
+  const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const res = verifyEmailOtp(pendingUserId, otpInput);
-    if (!res.ok) {
-      setError(res.error ?? 'OTP verification failed.');
+    setBusy(true);
+    try {
+      const res = await verifyEmailOtp(pendingUserId, otpInput);
+      if (!res.ok) setError(res.error ?? 'OTP verification failed.');
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handleResendOtp = () => {
+  const handleResendOtp = async () => {
     setError('');
-    const res = requestLoginOtp(email);
-    if (res.ok && res.data) {
-      setIssuedDemoOtp(res.data.demoOtp);
-      setInfo('New 6-digit OTP sent. Previous code invalidated.');
-    } else {
-      setError(res.error ?? 'Failed to resend OTP.');
+    setBusy(true);
+    try {
+      const res = await resendEmailOtp(email);
+      if (res.ok && res.data) {
+        setPendingUserId(res.data.userId);
+        setIssuedDemoOtp(res.data.demoOtp ?? '');
+        setInfo(
+          res.data.demoOtp
+            ? 'A new test OTP was generated. The previous code is no longer valid.'
+            : 'A new verification code was sent. The previous code is no longer valid.'
+        );
+      } else {
+        setError(res.error ?? 'Failed to resend OTP.');
+      }
+    } finally {
+      setBusy(false);
     }
   };
-
-  const quickUsers = users.filter((u) =>
-    ['u-aarav', 'u-ananya', 'u-manager-chai', 'u-worker-dev', 'u-admin'].includes(u.id)
-  );
 
   return (
     <div className="min-h-screen bg-light-surface flex flex-col items-center justify-center p-4 sm:p-6">
@@ -91,6 +121,12 @@ export const AuthGate: React.FC = () => {
               </p>
             </div>
           </div>
+
+          {tenantLoadError && (
+            <p className="text-xs font-semibold text-light-error bg-light-error-container px-3 py-2 rounded">
+              Could not load campus accounts: {tenantLoadError}
+            </p>
+          )}
 
           <div className="grid grid-cols-2 gap-1 p-1 rounded bg-light-surface-container-low border border-light-outline-variant">
             <button
@@ -167,14 +203,31 @@ export const AuthGate: React.FC = () => {
                       id="auth-tenant"
                       value={tenantId}
                       onChange={(e) => setTenantId(e.target.value)}
+                      required
+                      disabled={tenantsLoading || tenants.length === 0}
                       className="rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-sm text-light-on-surface focus:border-light-primary focus:outline-none"
                     >
+                      <option value="" disabled>
+                        {tenantsLoading ? 'Loading campuses…' : 'Select your campus'}
+                      </option>
                       {tenants.map((t) => (
                         <option key={t.id} value={t.id}>
                           {t.name}
                         </option>
                       ))}
                     </select>
+                    {!tenantsLoading && tenants.length === 0 && (
+                      <p className="text-xs text-light-on-surface-variant">
+                        No active campus is configured in the backend yet.
+                        <button
+                          type="button"
+                          onClick={retryLoadTenants}
+                          className="ml-1 font-semibold text-light-primary underline"
+                        >
+                          Retry
+                        </button>
+                      </p>
+                    )}
                   </div>
                 </>
               )}
@@ -201,6 +254,7 @@ export const AuthGate: React.FC = () => {
                   id="auth-pass"
                   type="password"
                   required
+                  minLength={mode === 'register' ? 6 : undefined}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-sm text-light-on-surface focus:border-light-primary focus:outline-none"
@@ -215,9 +269,14 @@ export const AuthGate: React.FC = () => {
 
               <button
                 type="submit"
-                className="w-full py-2.5 px-4 rounded bg-light-primary text-light-on-primary text-sm font-semibold hover:bg-light-primary-container transition-colors"
+                disabled={busy || (mode === 'register' && (!tenantId || tenants.length === 0))}
+                className="w-full py-2.5 px-4 rounded bg-light-primary text-light-on-primary text-sm font-semibold hover:bg-light-primary-container transition-colors disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {mode === 'register' ? 'Create pending account & send OTP' : 'Request Email OTP'}
+                {busy
+                  ? 'Please wait…'
+                  : mode === 'register'
+                    ? 'Create account & send OTP'
+                    : 'Request Email OTP'}
               </button>
             </form>
           ) : (
@@ -227,14 +286,16 @@ export const AuthGate: React.FC = () => {
                   {info}
                 </p>
               )}
-              <div className="rounded bg-light-surface-container-low border border-light-outline-variant p-3 flex items-center justify-between">
-                <span className="text-xs text-light-on-surface-variant">
-                  SMTP preview code (for testing):
-                </span>
-                <span className="font-mono text-sm font-semibold text-light-primary tabular-nums">
-                  {issuedDemoOtp}
-                </span>
-              </div>
+              {issuedDemoOtp && (
+                <div className="rounded bg-light-surface-container-low border border-light-outline-variant p-3 flex items-center justify-between">
+                  <span className="text-xs text-light-on-surface-variant">
+                    Test OTP (development only):
+                  </span>
+                  <span className="font-mono text-sm font-semibold text-light-primary tabular-nums">
+                    {issuedDemoOtp}
+                  </span>
+                </div>
+              )}
 
               <div className="flex flex-col gap-1">
                 <label htmlFor="otp-code" className="text-xs font-semibold text-light-on-surface">
@@ -261,14 +322,16 @@ export const AuthGate: React.FC = () => {
               <div className="flex items-center gap-3">
                 <button
                   type="submit"
-                  className="flex-1 py-2.5 px-4 rounded bg-light-primary text-light-on-primary text-sm font-semibold hover:bg-light-primary-container transition-colors"
+                  disabled={busy}
+                  className="flex-1 py-2.5 px-4 rounded bg-light-primary text-light-on-primary text-sm font-semibold hover:bg-light-primary-container transition-colors disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Verify OTP &amp; sign in
+                  {busy ? 'Verifying…' : 'Verify OTP & sign in'}
                 </button>
                 <button
                   type="button"
                   onClick={handleResendOtp}
-                  className="py-2.5 px-4 rounded border border-light-outline-variant text-sm font-semibold text-light-on-surface hover:bg-light-surface-container-low whitespace-nowrap"
+                  disabled={busy}
+                  className="py-2.5 px-4 rounded border border-light-outline-variant text-sm font-semibold text-light-on-surface hover:bg-light-surface-container-low whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   Resend
                 </button>
@@ -284,37 +347,19 @@ export const AuthGate: React.FC = () => {
           )}
         </section>
 
-        {/* Right: Role Directory Quick Entry */}
+        {/* Account information */}
         <aside className="lg:col-span-5 rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-6 flex flex-col gap-3">
           <h2 className="font-headline text-lg font-bold text-light-on-surface">
-            Role workspaces
+            Your campus account
           </h2>
           <p className="text-xs text-light-on-surface-variant">
-            Select a verified campus account to inspect role-specific screens and server-enforced permissions.
+            Sign in or register with your campus details. New registrations are saved in the connected database and activated after email OTP verification.
           </p>
-
-          <div className="flex flex-col gap-2 mt-1">
-            {quickUsers.map((u) => (
-              <button
-                key={u.id}
-                type="button"
-                onClick={() => {
-                  const res = loginDemoUser(u.id);
-                  if (!res.ok) setError(res.error ?? 'Blocked');
-                }}
-                className="w-full text-left p-3 rounded border border-light-outline-variant bg-light-surface-container-low hover:border-light-primary transition-colors flex items-center justify-between gap-3"
-              >
-                <div className="min-w-0">
-                  <p className="font-semibold text-sm text-light-on-surface truncate">{u.name}</p>
-                  <p className="font-mono text-xs text-light-on-surface-variant truncate">
-                    {u.publicId} · {getRoleDefaultLabel(u.role)}
-                  </p>
-                </div>
-                <span className="text-xs font-semibold text-light-primary whitespace-nowrap shrink-0">
-                  Sign in →
-                </span>
-              </button>
-            ))}
+          <div className="mt-2 rounded bg-light-surface-container-low p-3 text-xs text-light-on-surface-variant">
+            <p className="font-semibold text-light-on-surface">Need a campus listed?</p>
+            <p className="mt-1">
+              An active campus tenant must be configured in MongoDB before student registration can begin.
+            </p>
           </div>
         </aside>
       </div>

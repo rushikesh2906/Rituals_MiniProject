@@ -6,6 +6,8 @@ import { ResilientFoodImage } from '../ResilientFoodImage';
 export const HomeView: React.FC = () => {
   const {
     nowMs,
+    catalogLoading,
+    catalogError,
     users,
     tenantRestaurants,
     tenantProducts,
@@ -71,6 +73,12 @@ export const HomeView: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-6">
+      {catalogError && (
+        <p className="rounded bg-light-error-container px-4 py-3 text-sm font-semibold text-light-error" role="alert">
+          Could not load the campus catalog: {catalogError}
+        </p>
+      )}
+
       {/* Top Value Banner & Search Controls */}
       <section aria-label="Campus group overview and search" className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
         {/* Hero Value Proposition (7 cols) - Controlled by Admin Ads (FR-ADM-03) */}
@@ -192,18 +200,26 @@ export const HomeView: React.FC = () => {
           {filteredRestaurants.length === 0 ? (
             <div className="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-8 text-center">
               <p className="font-semibold text-sm text-light-on-surface">
-                No matching restaurants in this campus
+                {catalogLoading
+                  ? 'Loading campus restaurants…'
+                  : catalogError
+                    ? 'The campus catalog could not be loaded.'
+                    : tenantRestaurants.length === 0
+                      ? 'No restaurants have been added to this campus yet.'
+                      : 'No matching restaurants in this campus.'}
               </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setFilter('all');
-                  setQuery('');
-                }}
-                className="mt-3 px-4 py-2 rounded bg-light-primary text-light-on-primary text-xs font-semibold"
-              >
-                Reset filters
-              </button>
+              {tenantRestaurants.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilter('all');
+                    setQuery('');
+                  }}
+                  className="mt-3 px-4 py-2 rounded bg-light-primary text-light-on-primary text-xs font-semibold"
+                >
+                  Reset filters
+                </button>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">

@@ -11,8 +11,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const {
     currentUser,
     activeTenant,
-    users,
-    tenants,
     customerTab,
     setCustomerTab,
     managerTab,
@@ -23,8 +21,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     setAdminTab,
     cart,
     unreadCount,
-    loginDemoUser,
-    switchTenant,
     logout,
   } = useRituals();
 
@@ -59,10 +55,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     { id: 'charges', label: 'Charges', icon: 'payments' },
     { id: 'audit', label: 'Audit & Issues', icon: 'fact_check' },
   ];
-
-  const roleSwitchUsers = users.filter((u) =>
-    ['u-aarav', 'u-ananya', 'u-manager-chai', 'u-worker-dev', 'u-admin'].includes(u.id)
-  );
 
   return (
     <div className="min-h-screen bg-light-surface flex flex-col pb-20 md:pb-0">
@@ -260,9 +252,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           aria-label="Switch workspace role or campus"
         >
           <div className="flex items-center justify-between border-b border-light-outline-variant pb-2">
-            <span className="font-title text-sm font-bold text-light-on-surface">
-              Switch workspace role
-            </span>
+            <span className="font-title text-sm font-bold text-light-on-surface">Account</span>
             <button
               type="button"
               onClick={() => setRoleMenuOpen(false)}
@@ -272,58 +262,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             </button>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            {roleSwitchUsers.map((u) => {
-              const active = u.id === currentUser.id;
-              return (
-                <button
-                  key={u.id}
-                  type="button"
-                  onClick={() => {
-                    loginDemoUser(u.id);
-                    setRoleMenuOpen(false);
-                  }}
-                  className={`w-full text-left px-3 py-2 rounded border text-xs flex items-center justify-between ${
-                    active
-                      ? 'bg-light-surface-container-low border-light-primary text-light-primary font-semibold'
-                      : 'border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low'
-                  }`}
-                >
-                  <span>
-                    {u.name} ({u.publicId})
-                  </span>
-                  <span className="font-mono text-[11px]">{getRoleDefaultLabel(u.role)}</span>
-                </button>
-              );
-            })}
+          <div className="py-2 border-y border-light-outline-variant">
+            <p className="text-xs font-semibold text-light-on-surface">{currentUser.name}</p>
+            <p className="text-xs text-light-on-surface-variant">{currentUser.email}</p>
+            <p className="text-[11px] text-light-on-surface-variant mt-1">
+              {getRoleDefaultLabel(currentUser.role)} · {activeTenant.name}
+            </p>
           </div>
-
-          {currentUser.role === 'customer' && (
-            <div className="pt-2 border-t border-light-outline-variant flex flex-col gap-1.5">
-              <span className="text-[11px] font-semibold text-light-on-surface-variant">
-                College tenant isolation
-              </span>
-              <div className="grid grid-cols-2 gap-1.5">
-                {tenants.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => {
-                      switchTenant(t.id);
-                      setRoleMenuOpen(false);
-                    }}
-                    className={`px-2 py-1.5 rounded text-xs font-semibold border ${
-                      t.id === activeTenant.id
-                        ? 'bg-light-secondary text-light-on-secondary border-light-secondary'
-                        : 'border-light-outline-variant text-light-on-surface-variant hover:bg-light-surface-container-low'
-                    }`}
-                  >
-                    {t.shortName}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
 
           <button
             type="button"
@@ -333,7 +278,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             }}
             className="mt-1 w-full py-2 px-3 rounded border border-light-outline-variant text-xs font-semibold text-light-error hover:bg-light-error-container"
           >
-            Sign out &amp; test Email OTP
+            Sign out
           </button>
         </div>
       )}

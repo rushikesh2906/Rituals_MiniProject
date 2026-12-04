@@ -16,13 +16,24 @@
 - `UPLOAD_DIR` (default `uploads`)
 - `BCRYPT_ROUNDS` (default `12`, `4` in test for speed)
 
-## Proposed Production Routes & Seed Instructions (FR-ADM-04)
+## Frontend Environment (`.env.example`)
+- `VITE_API_BASE_URL` (backend URL ending in `/api/v1`; set this on the Render Static Site before its build)
+- Add the exact deployed frontend origin to the backend's `CORS_ORIGINS`.
+- The frontend loads active campuses and authenticated restaurant/product catalog data from the backend API.
+
+## Initial Catalog Provisioning
+- Keep the live `MONGODB_URI` in the backend service's secret environment variables, not in a checked-in example file.
+- Add an active `Tenant` document before enabling registration. Add its `Restaurant` and `Product` documents using the same `tenantId`.
+- Confirm `GET /api/v1/tenants` returns the active campus. After signing in, the frontend loads that tenant's catalog from `GET /api/v1/restaurants`.
+- The current API has no tenant or restaurant creation route; provision those records through a trusted administrative process.
+
+## Routes & Pilot Seed Instructions
 - **Web Routes**:
   - `/` — Student workspace & Email OTP gate
   - `/restaurant-login` — Restaurant manager sign-in workspace (uses standard `POST /api/v1/auth/login-otp` + `/verify-otp` with manager credentials)
   - `/admin` — Administrator console (uses standard `POST /api/v1/auth/login-otp` + `/verify-otp` with admin credentials)
 - **Seeding Pilot Data**:
-  - Run `npm run seed` inside `backend/` (uses `SEED_DEFAULT_PASSWORD` env var or generates/prompts; never commits real production passwords).
+  - Development/pilot environments only: run `npm run seed` inside `backend/`. It creates sample records; do not run it against production data.
 - **Commands**:
   - Dev: `npm run dev`
   - Prod: `npm start`
