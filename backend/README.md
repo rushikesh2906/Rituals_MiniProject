@@ -28,10 +28,7 @@ Edit `.env` with your `MONGODB_URI`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, 
 # Optionally provide SEED_DEFAULT_PASSWORD in env; otherwise a random local password is generated and printed once
 npm run seed
 ```
-Proposed web routes for role workspaces:
-- `/` — Student workspace & Email OTP login
-- `/restaurant-login` — Restaurant manager login (`POST /api/v1/auth/login-otp` + `/verify-otp`)
-- `/admin` — Administrator console (`POST /api/v1/auth/login-otp` + `/verify-otp`)
+The frontend is a single-page application served from `/`. Sign in there; the authenticated user's role determines which workspace is shown. `/admin` and `/restaurant-login` are rewritten to the SPA entry by the root `vercel.json`, but they are not separate frontend routes.
 
 Never commit `.env` or real passwords.
 

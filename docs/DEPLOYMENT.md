@@ -27,11 +27,9 @@
 - Confirm `GET /api/v1/tenants` returns the active campus. After signing in, the frontend loads that tenant's catalog from `GET /api/v1/restaurants`.
 - The current API has no tenant or restaurant creation route; provision those records through a trusted administrative process.
 
-## Routes & Pilot Seed Instructions
-- **Web Routes**:
-  - `/` — Student workspace & Email OTP gate
-  - `/restaurant-login` — Restaurant manager sign-in workspace (uses standard `POST /api/v1/auth/login-otp` + `/verify-otp` with manager credentials)
-  - `/admin` — Administrator console (uses standard `POST /api/v1/auth/login-otp` + `/verify-otp` with admin credentials)
+## Frontend Access & Pilot Seed Instructions
+- The frontend is a single-page application served from `/`. Sign in there; the authenticated user's role determines the workspace.
+- Vercel rewrites `/admin` and `/restaurant-login` to the SPA entry; these are not separate login pages.
 - **Seeding Pilot Data**:
   - Development/pilot environments only: run `npm run seed` inside `backend/`. It creates sample records; do not run it against production data.
 - **Commands**:
