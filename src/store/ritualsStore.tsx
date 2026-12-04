@@ -44,6 +44,8 @@ interface RitualsContextValue {
   tenantsLoading: boolean;
   tenantLoadError: string;
   retryLoadTenants: () => void;
+  selectedTenantId: string;
+  setSelectedTenantId: (tenantId: string) => void;
   catalogLoading: boolean;
   catalogError: string;
   session: AuthSession;
@@ -220,9 +222,10 @@ function computeGroupOrder(
 export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [selectedTenantId, setSelectedTenantIdState] = useState('');
   const [tenantsLoading, setTenantsLoading] = useState(true);
   const [tenantLoadError, setTenantLoadError] = useState('');
-  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState('');
   const [users, setUsers] = useState<User[]>([]);
   const [follows, setFollows] = useState<FollowEdge[]>([]);
@@ -258,6 +261,27 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     items: [],
     lastValidatedPriceSnapshot: {},
   });
+
+  const currentUser = useMemo(
+    () => users.find((u) => u.id === session.userId) ?? EMPTY_USER,
+    [users, session.userId]
+  );
+
+  const activeTenant = useMemo(() => {
+    const tenantId = session.authenticated ? session.tenantId : selectedTenantId;
+    return (
+      tenants.find((tenant) => tenant.id === tenantId) ??
+      (!session.authenticated ? tenants[0] : undefined) ??
+      EMPTY_TENANT
+    );
+  }, [tenants, session.authenticated, session.tenantId, selectedTenantId]);
+
+  const selectTenant = (tenantId: string) => {
+    if (tenantId === selectedTenantId) return;
+    setCatalogLoading(true);
+    setCatalogError('');
+    setSelectedTenantIdState(tenantId);
+  };
 
   const loadTenants = useCallback(async () => {
     setTenantsLoading(true);
@@ -304,37 +328,55 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [loadTenants]);
 
   useEffect(() => {
-    if (!session.authenticated) return;
+    if (!activeTenant.id) {
+      if (!tenantsLoading) setCatalogLoading(false);
+      return;
+    }
     let active = true;
 
     const loadCatalog = async () => {
       setCatalogLoading(true);
       setCatalogError('');
+      setRestaurants([]);
+      setProducts([]);
+      setAds([]);
       try {
+        const path = session.authenticated
+          ? '/restaurants'
+          : `/restaurants/public?tenantId=${encodeURIComponent(activeTenant.id)}`;
         const data = await apiRequest<{
           restaurants: Restaurant[];
           products: Product[];
-          extraChargePaise: number;
-          activeAd: CampusAd | null;
-        }>('/restaurants', { authenticated: true });
+          extraChargePaise?: number;
+          activeAd?: CampusAd | null;
+        }>(path, { authenticated: session.authenticated });
         if (!active) return;
         setRestaurants(data.restaurants);
         setProducts(data.products);
-        setAds(data.activeAd ? [data.activeAd] : []);
-        setExtraChargeByTenant((previous) => ({
-          ...previous,
-          [session.tenantId]: data.extraChargePaise,
-        }));
+        if (session.authenticated) {
+          setAds(data.activeAd ? [data.activeAd] : []);
+          const extraChargePaise = data.extraChargePaise;
+          if (typeof extraChargePaise === 'number') {
+            setExtraChargeByTenant((previous) => ({
+              ...previous,
+              [session.tenantId]: extraChargePaise,
+            }));
+          }
+        }
         const firstRestaurant = data.restaurants[0];
         if (firstRestaurant) {
           setSelectedRestaurantId(firstRestaurant.id);
-          setCart((previous) => ({
-            ...previous,
-            restaurantId: firstRestaurant.id,
-            items: [],
-            groupId: undefined,
-            lastValidatedPriceSnapshot: {},
-          }));
+          if (session.authenticated) {
+            setCart((previous) => ({
+              ...previous,
+              restaurantId: firstRestaurant.id,
+              items: [],
+              groupId: undefined,
+              lastValidatedPriceSnapshot: {},
+            }));
+          }
+        } else {
+          setSelectedRestaurantId('');
         }
       } catch (error) {
         if (active) setCatalogError(getErrorMessage(error));
@@ -347,17 +389,7 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return () => {
       active = false;
     };
-  }, [session.authenticated, session.userId, session.tenantId]);
-
-  const currentUser = useMemo(
-    () => users.find((u) => u.id === session.userId) ?? EMPTY_USER,
-    [users, session.userId]
-  );
-
-  const activeTenant = useMemo(
-    () => tenants.find((t) => t.id === session.tenantId) ?? tenants[0] ?? EMPTY_TENANT,
-    [tenants, session.tenantId]
-  );
+  }, [activeTenant.id, session.authenticated, session.userId, session.tenantId, tenantsLoading]);
 
   const extraChargePaise = extraChargeByTenant[activeTenant.id] ?? 0;
 
@@ -588,6 +620,13 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setUsers([]);
     setRestaurants([]);
     setProducts([]);
+    setCart({
+      restaurantId: '',
+      mode: 'individual',
+      meetingPoint: '',
+      items: [],
+      lastValidatedPriceSnapshot: {},
+    });
     setSession({ authenticated: false, userId: '', tenantId: '', jwtExpiresAtMs: 0 });
   };
 
@@ -1304,6 +1343,8 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     tenants,
     tenantsLoading,
     tenantLoadError,
+    selectedTenantId: activeTenant.id,
+    setSelectedTenantId: selectTenant,
     retryLoadTenants: () => {
       void loadTenants();
     },

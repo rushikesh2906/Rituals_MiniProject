@@ -5,6 +5,7 @@ import { GroupsView } from './components/customer/GroupsView';
 import { HomeView } from './components/customer/HomeView';
 import { OrdersOtpView } from './components/customer/OrdersOtpView';
 import { ProfileFollowersView } from './components/customer/ProfileFollowersView';
+import { PublicCatalogView } from './components/customer/PublicCatalogView';
 import { RestaurantsCartView } from './components/customer/RestaurantsCartView';
 import { AdminConsole } from './components/roles/AdminConsole';
 import { ManagerConsole } from './components/roles/ManagerConsole';
@@ -14,11 +15,18 @@ import type { UserRole } from './types/rituals';
 
 type RestrictedRole = Extract<UserRole, 'admin' | 'manager'>;
 
-const RitualsWorkspace: React.FC<{ requiredRole?: RestrictedRole }> = ({ requiredRole }) => {
+const RitualsWorkspace: React.FC<{ requiredRole?: RestrictedRole; showAuth: boolean }> = ({
+  requiredRole,
+  showAuth,
+}) => {
   const { session, currentUser, customerTab, logout } = useRituals();
 
   if (!session.authenticated) {
-    return <AuthGate requiredRole={requiredRole} />;
+    return requiredRole || showAuth ? (
+      <AuthGate requiredRole={requiredRole} />
+    ) : (
+      <PublicCatalogView />
+    );
   }
 
   if (requiredRole && currentUser.role !== requiredRole) {
@@ -78,10 +86,11 @@ export default function App() {
   const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
   const requiredRole: RestrictedRole | undefined =
     pathname === '/admin' ? 'admin' : pathname === '/restaurant-login' ? 'manager' : undefined;
+  const showAuth = pathname === '/login';
 
   return (
     <RitualsProvider>
-      <RitualsWorkspace requiredRole={requiredRole} />
+      <RitualsWorkspace requiredRole={requiredRole} showAuth={showAuth} />
     </RitualsProvider>
   );
 }

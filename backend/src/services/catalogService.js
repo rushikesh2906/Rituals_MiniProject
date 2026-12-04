@@ -1,23 +1,39 @@
 import { adminRepository } from '../repositories/adminRepository.js';
 import { catalogRepository } from '../repositories/catalogRepository.js';
+import { userRepository } from '../repositories/userRepository.js';
 import { generateId } from '../utils/crypto.js';
 import { badRequest, forbidden, notFound } from '../utils/errors.js';
 import { recordAudit } from './auditService.js';
 
+async function browseTenantCatalog(tenantId) {
+  const [restaurants, products, config, activeAd] = await Promise.all([
+    catalogRepository.listRestaurantsInTenant(tenantId, { activeOnly: true }),
+    catalogRepository.listProductsInTenant(tenantId, { activeOnly: true }),
+    adminRepository.getCampusConfig(tenantId),
+    adminRepository.findActiveAdInTenant(tenantId),
+  ]);
+  return {
+    restaurants,
+    products,
+    extraChargePaise: config.extraChargePaise ?? 0,
+    activeAd: activeAd ?? null,
+  };
+}
+
 export const catalogService = {
   async browseTenantCatalog(tenantId) {
-    const [restaurants, products, config, activeAd] = await Promise.all([
+    return browseTenantCatalog(tenantId);
+  },
+
+  async browsePublicCatalog(tenantId) {
+    if (!(await userRepository.findTenantById(tenantId))) {
+      throw badRequest('Selected college campus tenant does not exist.', 'INVALID_TENANT');
+    }
+    const [restaurants, products] = await Promise.all([
       catalogRepository.listRestaurantsInTenant(tenantId, { activeOnly: true }),
       catalogRepository.listProductsInTenant(tenantId, { activeOnly: true }),
-      adminRepository.getCampusConfig(tenantId),
-      adminRepository.findActiveAdInTenant(tenantId),
     ]);
-    return {
-      restaurants,
-      products,
-      extraChargePaise: config.extraChargePaise ?? 0,
-      activeAd: activeAd ?? null,
-    };
+    return { restaurants, products };
   },
 
   async getRestaurantDetails(tenantId, restaurantId) {

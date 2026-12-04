@@ -32,6 +32,26 @@ test('GET /api/v1/health returns connected db status', async () => {
   assert.equal(res.body.db, 'connected');
 });
 
+test('Public campus catalog is readable without a session and remains tenant-scoped', async () => {
+  const northCatalog = await request(app)
+    .get('/api/v1/restaurants/public?tenantId=north-campus')
+    .expect(200);
+  assert.ok(northCatalog.body.data.restaurants.length > 0);
+  assert.ok(northCatalog.body.data.products.length > 0);
+  assert.ok(northCatalog.body.data.restaurants.every((restaurant) => restaurant.tenantId === 'north-campus'));
+  assert.ok(northCatalog.body.data.products.every((product) => product.tenantId === 'north-campus'));
+  assert.ok(northCatalog.body.data.restaurants.every((restaurant) => restaurant.active));
+  assert.ok(northCatalog.body.data.products.every((product) => product.active));
+  assert.equal('extraChargePaise' in northCatalog.body.data, false);
+  assert.equal('activeAd' in northCatalog.body.data, false);
+
+  const southCatalog = await request(app)
+    .get('/api/v1/restaurants/public?tenantId=south-eng')
+    .expect(200);
+  assert.ok(southCatalog.body.data.products.every((product) => product.tenantId === 'south-eng'));
+  await request(app).get('/api/v1/restaurants/public').expect(400);
+});
+
 test('Registration, Email OTP verification, replay rejection, refresh rotation, and logout revocation', async () => {
   const reg = await request(app)
     .post('/api/v1/auth/register')

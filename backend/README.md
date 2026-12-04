@@ -30,6 +30,7 @@ To register the first administrator, generate a token with `node -e "console.log
 npm run seed
 ```
 The frontend is a single-page application. `/admin` and `/restaurant-login` are rewritten to the SPA entry by the root `vercel.json` and show role-specific sign-in forms. These roles must be provisioned; public registration is for students only.
+The home page publicly displays active campus restaurants and menu items; visitors must sign in at `/login` before ordering. Public catalog requests are tenant-scoped through `GET /api/v1/restaurants/public?tenantId=<active-tenant-id>`.
 
 Never commit `.env` or real passwords.
 

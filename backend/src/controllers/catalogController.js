@@ -2,6 +2,11 @@ import { catalogService } from '../services/catalogService.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 export const catalogController = {
+  browsePublic: asyncHandler(async (req, res) => {
+    const data = await catalogService.browsePublicCatalog(req.query.tenantId);
+    res.json({ success: true, data });
+  }),
+
   browse: asyncHandler(async (req, res) => {
     const data = await catalogService.browseTenantCatalog(req.auth.tenantId);
     res.json({ success: true, data });
