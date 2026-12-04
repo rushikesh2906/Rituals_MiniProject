@@ -11,6 +11,8 @@ export const registerSchema = z.object({
   tenantId: z.string().trim().min(2).max(64),
 });
 
+export const registerWorkerSchema = registerSchema;
+
 export const bootstrapAdminSchema = z.object({
   name: z.string().trim().min(2).max(80),
   email: z.string().trim().email().max(254),

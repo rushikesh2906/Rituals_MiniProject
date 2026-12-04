@@ -9,6 +9,7 @@ import {
   logoutSchema,
   refreshSchema,
   registerSchema,
+  registerWorkerSchema,
   resendOtpSchema,
   switchTenantSchema,
   verifyOtpSchema,
@@ -24,6 +25,12 @@ router.post(
   authController.bootstrapAdmin
 );
 router.post('/register', authOtpRateLimiter, validate(registerSchema), authController.register);
+router.post(
+  '/register-worker',
+  authOtpRateLimiter,
+  validate(registerWorkerSchema),
+  authController.registerWorker
+);
 router.post('/login-otp', authOtpRateLimiter, validate(loginOtpSchema), authController.loginOtp);
 router.post('/resend-otp', authOtpRateLimiter, validate(resendOtpSchema), authController.resendOtp);
 router.post('/verify-otp', authOtpRateLimiter, validate(verifyOtpSchema), authController.verifyOtp);

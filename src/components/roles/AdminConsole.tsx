@@ -13,7 +13,11 @@ export const AdminConsole: React.FC = () => {
     extraChargePaise,
     tenantIssues,
     tenantAuditEvents,
+    adminUsersLoading,
+    adminUsersError,
+    retryLoadAdminUsers,
     toggleUserStatus,
+    approveWorker,
     toggleRestaurantActive,
     retryWorkerAssignment,
     setExtraChargePaise,
@@ -24,6 +28,8 @@ export const AdminConsole: React.FC = () => {
   const [chargeRupees, setChargeRupees] = useState(String(extraChargePaise / 100));
   const [chargeFeedback, setChargeFeedback] = useState('');
   const [retryFeedback, setRetryFeedback] = useState('');
+  const [approvalFeedback, setApprovalFeedback] = useState('');
+  const [approvingWorkerId, setApprovingWorkerId] = useState('');
 
   const tenantAd = ads.find((a) => a.tenantId === activeTenant.id);
   const [adHeadline, setAdHeadline] = useState(tenantAd?.headline ?? '');
@@ -34,6 +40,16 @@ export const AdminConsole: React.FC = () => {
   const pendingOrders = orders.filter(
     (o) => o.tenantId === activeTenant.id && o.fulfillmentStatus === 'packed' && !o.assignedWorkerId
   );
+
+  const handleApproveWorker = async (workerId: string) => {
+    setApprovingWorkerId(workerId);
+    setApprovalFeedback('');
+    const result = await approveWorker(workerId);
+    setApprovalFeedback(
+      result.ok ? 'Delivery worker approved.' : result.error ?? 'Could not approve delivery worker.'
+    );
+    setApprovingWorkerId('');
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -66,7 +82,11 @@ export const AdminConsole: React.FC = () => {
                     Role: {u.role} · Status: {u.status}
                   </p>
                 </div>
-                {u.role !== 'admin' && (
+                {u.role === 'worker' && u.status === 'pending' ? (
+                  <span className="text-xs text-light-on-surface-variant">
+                    {u.emailVerified ? 'Awaiting administrator approval' : 'Email verification pending'}
+                  </span>
+                ) : u.role !== 'admin' && (
                   <button
                     type="button"
                     onClick={() => toggleUserStatus(u.id)}
@@ -110,11 +130,29 @@ export const AdminConsole: React.FC = () => {
       {adminTab === 'workers' && (
         <div className="flex flex-col gap-4">
           <section className="rounded-md bg-light-surface-container-lowest border border-light-outline-variant divide-y divide-light-outline-variant">
-            <div className="p-4">
+            <div className="flex items-center justify-between gap-3 p-4">
               <h2 className="font-headline text-lg font-bold text-light-on-surface">
                 Delivery workers
               </h2>
+              <button
+                type="button"
+                onClick={retryLoadAdminUsers}
+                disabled={adminUsersLoading}
+                className="rounded border border-light-outline-variant px-3 py-1.5 text-xs font-semibold text-light-on-surface disabled:opacity-60"
+              >
+                {adminUsersLoading ? 'Refreshing…' : 'Refresh'}
+              </button>
             </div>
+            {adminUsersError && (
+              <p className="px-4 py-3 text-xs font-semibold text-light-error" role="alert">
+                Could not load campus users: {adminUsersError}
+              </p>
+            )}
+            {approvalFeedback && (
+              <p className="px-4 py-3 text-xs font-semibold text-light-secondary" role="status">
+                {approvalFeedback}
+              </p>
+            )}
             {workers.map((w) => (
               <div key={w.id} className="p-4 flex items-center justify-between gap-3">
                 <div>
@@ -123,15 +161,35 @@ export const AdminConsole: React.FC = () => {
                   </p>
                   <p className="text-xs text-light-on-surface-variant">Status: {w.status}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => toggleUserStatus(w.id)}
-                  className="px-3 py-1.5 rounded border border-light-outline-variant text-xs font-semibold text-light-on-surface"
-                >
-                  {w.status === 'active' ? 'Deactivate worker' : 'Activate worker'}
-                </button>
+                {w.status === 'pending' ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleApproveWorker(w.id)}
+                    disabled={!w.emailVerified || approvingWorkerId === w.id}
+                    className="px-3 py-1.5 rounded bg-light-secondary text-light-on-secondary text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {approvingWorkerId === w.id
+                      ? 'Approving…'
+                      : w.emailVerified
+                        ? 'Approve worker'
+                        : 'Verify email first'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => toggleUserStatus(w.id)}
+                    className="px-3 py-1.5 rounded border border-light-outline-variant text-xs font-semibold text-light-on-surface"
+                  >
+                    {w.status === 'active' ? 'Deactivate worker' : 'Activate worker'}
+                  </button>
+                )}
               </div>
             ))}
+            {workers.length === 0 && (
+              <p className="p-4 text-xs text-light-on-surface-variant">
+                No delivery workers have registered for this campus yet.
+              </p>
+            )}
           </section>
 
           <section className="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-4 flex flex-col gap-3">

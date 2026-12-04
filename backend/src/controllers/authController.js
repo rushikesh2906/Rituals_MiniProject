@@ -28,6 +28,14 @@ export const authController = {
     res.status(201).json({ success: true, data });
   }),
 
+  registerWorker: asyncHandler(async (req, res) => {
+    const data = await authService.registerWorkerWithEmail({
+      ...req.body,
+      requestId: req.requestId,
+    });
+    res.status(201).json({ success: true, data });
+  }),
+
   loginOtp: asyncHandler(async (req, res) => {
     const data = await authService.requestLoginOtp({
       ...req.body,

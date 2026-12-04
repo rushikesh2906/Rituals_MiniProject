@@ -82,6 +82,14 @@ export const userRepository = {
       .then((result) => result?.value ?? (result && !Object.prototype.hasOwnProperty.call(result, 'value') ? result : null));
   },
 
+  verifyWorkerEmailPending(userId) {
+    return UserModel.findOneAndUpdate(
+      { id: userId, role: 'worker', status: 'pending' },
+      { $set: { emailVerified: true } },
+      { new: true }
+    ).lean();
+  },
+
   updateStatusInTenant(tenantId, userId, status) {
     return UserModel.findOneAndUpdate(
       { id: userId, tenantId },

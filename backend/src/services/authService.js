@@ -218,6 +218,10 @@ export const authService = {
     return createPendingUser({ ...userInput, role: ROLES.CUSTOMER });
   },
 
+  async registerWorkerWithEmail(userInput) {
+    return createPendingUser({ ...userInput, role: ROLES.WORKER });
+  },
+
   async requestLoginOtp({ email, password, requestId }) {
     const cleanEmail = email.trim().toLowerCase();
     const user = await userRepository.findByEmailWithPassword(cleanEmail);
@@ -256,6 +260,13 @@ export const authService = {
       throw forbidden('Account suspended by administrator.', 'ACCOUNT_SUSPENDED');
     }
 
+    if (user.role === ROLES.WORKER && user.status === USER_STATUS.PENDING && user.emailVerified) {
+      throw forbidden(
+        'Your email is verified. Wait for an administrator to approve your delivery worker account.',
+        'WORKER_APPROVAL_PENDING'
+      );
+    }
+
     const { otp, expiresAtMs } = await createAndQueueOtp(user, 'login');
     return {
       userId: user.id,
@@ -283,6 +294,12 @@ export const authService = {
         reason: 'Account suspended',
       });
       throw forbidden('Account suspended by administrator.', 'ACCOUNT_SUSPENDED');
+    }
+    if (user.role === ROLES.WORKER && user.status === USER_STATUS.PENDING && user.emailVerified) {
+      throw forbidden(
+        'Your delivery worker account is awaiting administrator approval.',
+        'WORKER_APPROVAL_PENDING'
+      );
     }
 
     const { otp, expiresAtMs } = await createAndQueueOtp(
@@ -368,36 +385,49 @@ export const authService = {
     }
 
     const wasUnverified = !user.emailVerified;
-    const activeUser = await userRepository.activateVerifiedUser(user.id);
-    if (!activeUser) {
+    const verifiedUser =
+      user.role === ROLES.WORKER && user.status === USER_STATUS.PENDING
+        ? await userRepository.verifyWorkerEmailPending(user.id)
+        : await userRepository.activateVerifiedUser(user.id);
+    if (!verifiedUser) {
       throw forbidden('Account is suspended.', 'ACCOUNT_SUSPENDED');
     }
 
-    const tenant = await userRepository.findTenantById(activeUser.tenantId);
-    const tokens = await issueTokensForUser(activeUser);
+    const tenant = await userRepository.findTenantById(verifiedUser.tenantId);
+    const pendingWorkerApproval =
+      verifiedUser.role === ROLES.WORKER && verifiedUser.status === USER_STATUS.PENDING;
+    const tokens = pendingWorkerApproval ? null : await issueTokensForUser(verifiedUser);
 
     await recordAudit({
-      tenantId: activeUser.tenantId,
-      actorId: activeUser.id,
-      actorPublicId: activeUser.publicId,
-      role: activeUser.role,
+      tenantId: verifiedUser.tenantId,
+      actorId: verifiedUser.id,
+      actorPublicId: verifiedUser.publicId,
+      role: verifiedUser.role,
       action: 'EMAIL_OTP_VERIFIED',
-      entityId: activeUser.id,
+      entityId: verifiedUser.id,
       outcome: 'success',
       requestId,
     });
 
     if (wasUnverified) {
       await recordAnalytics({
-        tenantId: activeUser.tenantId,
+        tenantId: verifiedUser.tenantId,
         event: 'signup_verified',
-        userId: activeUser.id,
+        userId: verifiedUser.id,
       });
+    }
+
+    if (pendingWorkerApproval) {
+      return {
+        pendingApproval: true,
+        user: toUserDto(verifiedUser),
+        tenant,
+      };
     }
 
     return {
       ...tokens,
-      user: toUserDto(activeUser),
+      user: toUserDto(verifiedUser),
       tenant,
     };
   },

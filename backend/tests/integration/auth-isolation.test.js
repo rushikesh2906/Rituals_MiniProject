@@ -126,6 +126,66 @@ test('Registration, Email OTP verification, replay rejection, refresh rotation, 
     .expect(401);
 });
 
+test('Delivery worker registration requires email verification and administrator approval', async () => {
+  const registration = await request(app)
+    .post('/api/v1/auth/register-worker')
+    .send({
+      name: 'New Delivery Worker',
+      email: 'new.worker@campus.edu',
+      publicId: '@new_delivery_worker',
+      password: 'Password123!',
+      tenantId: 'north-campus',
+    })
+    .expect(201);
+  const { pendingUserId, demoOtp } = registration.body.data;
+  assert.ok(pendingUserId);
+  assert.match(demoOtp, /^\d{6}$/);
+
+  const admin = await loginSeedUser('ops@rituals.campus');
+  await request(app)
+    .patch(`/api/v1/admin/users/${pendingUserId}/status`)
+    .set('Authorization', `Bearer ${admin.accessToken}`)
+    .send({ status: 'active' })
+    .expect(400);
+
+  const verified = await request(app)
+    .post('/api/v1/auth/verify-otp')
+    .send({ userId: pendingUserId, otp: demoOtp })
+    .expect(200);
+  assert.equal(verified.body.data.pendingApproval, true);
+  assert.equal(verified.body.data.user.status, 'pending');
+  assert.equal(verified.body.data.user.emailVerified, true);
+  assert.equal(verified.body.data.accessToken, undefined);
+
+  await request(app)
+    .post('/api/v1/auth/login-otp')
+    .send({ email: 'new.worker@campus.edu', password: 'Password123!' })
+    .expect(403);
+
+  const listedUsers = await request(app)
+    .get('/api/v1/admin/users')
+    .set('Authorization', `Bearer ${admin.accessToken}`)
+    .expect(200);
+  const pendingWorker = listedUsers.body.data.find((user) => user.id === pendingUserId);
+  assert.equal(pendingWorker.status, 'pending');
+  assert.equal(pendingWorker.emailVerified, true);
+
+  const approved = await request(app)
+    .patch(`/api/v1/admin/users/${pendingUserId}/status`)
+    .set('Authorization', `Bearer ${admin.accessToken}`)
+    .send({ status: 'active' })
+    .expect(200);
+  assert.equal(approved.body.data.status, 'active');
+
+  const workerSession = await loginSeedUser('new.worker@campus.edu', 'Password123!');
+  assert.equal(workerSession.user.role, 'worker');
+  const workerOrders = await request(app)
+    .get('/api/v1/worker/orders')
+    .set('Authorization', `Bearer ${workerSession.accessToken}`)
+    .expect(200);
+  assert.deepEqual(workerOrders.body.data, []);
+});
+
 test('Multi-tenant isolation and social graph rules', async () => {
   const aarav = await loginSeedUser('aarav.24@campus.edu');
 

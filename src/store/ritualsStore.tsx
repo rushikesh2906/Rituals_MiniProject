@@ -48,6 +48,9 @@ interface RitualsContextValue {
   setSelectedTenantId: (tenantId: string) => void;
   catalogLoading: boolean;
   catalogError: string;
+  adminUsersLoading: boolean;
+  adminUsersError: string;
+  retryLoadAdminUsers: () => void;
   session: AuthSession;
   currentUser: User;
   activeTenant: Tenant;
@@ -91,10 +94,11 @@ interface RitualsContextValue {
 
   // Auth & Role Switching
   registerWithEmail: (name: string, email: string, publicId: string, tenantId: string, password: string) => Promise<ActionResult<{ demoOtp?: string; pendingUserId: string }>>;
+  registerWorkerWithEmail: (name: string, email: string, publicId: string, tenantId: string, password: string) => Promise<ActionResult<{ demoOtp?: string; pendingUserId: string }>>;
   bootstrapAdmin: (name: string, email: string, publicId: string, tenantId: string, password: string, setupToken: string) => Promise<ActionResult<{ demoOtp?: string; pendingUserId: string }>>;
   requestLoginOtp: (email: string, password: string) => Promise<ActionResult<{ demoOtp?: string; userId: string }>>;
   resendEmailOtp: (email: string) => Promise<ActionResult<{ demoOtp?: string; userId: string }>>;
-  verifyEmailOtp: (userId: string, otp: string) => Promise<ActionResult>;
+  verifyEmailOtp: (userId: string, otp: string) => Promise<ActionResult<{ pendingApproval?: boolean }>>;
   logout: () => void;
 
   // Profile & Social Graph
@@ -137,6 +141,7 @@ interface RitualsContextValue {
 
   // Admin Actions
   toggleUserStatus: (userId: string) => ActionResult;
+  approveWorker: (userId: string) => Promise<ActionResult<User>>;
   toggleRestaurantActive: (restaurantId: string) => ActionResult;
   retryWorkerAssignment: (orderId: string) => ActionResult;
   setExtraChargePaise: (paise: number) => ActionResult;
@@ -227,6 +232,8 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [tenantLoadError, setTenantLoadError] = useState('');
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState('');
+  const [adminUsersLoading, setAdminUsersLoading] = useState(false);
+  const [adminUsersError, setAdminUsersError] = useState('');
   const [users, setUsers] = useState<User[]>([]);
   const [follows, setFollows] = useState<FollowEdge[]>([]);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
@@ -282,6 +289,21 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setCatalogError('');
     setSelectedTenantIdState(tenantId);
   };
+
+  const loadAdminUsers = useCallback(async () => {
+    setAdminUsersLoading(true);
+    setAdminUsersError('');
+    try {
+      const users = await apiRequest<User[]>('/admin/users', {
+        authenticated: true,
+      });
+      setUsers(users);
+    } catch (error) {
+      setAdminUsersError(getErrorMessage(error));
+    } finally {
+      setAdminUsersLoading(false);
+    }
+  }, []);
 
   const loadTenants = useCallback(async () => {
     setTenantsLoading(true);
@@ -390,6 +412,12 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       active = false;
     };
   }, [activeTenant.id, session.authenticated, session.userId, session.tenantId, tenantsLoading]);
+
+  useEffect(() => {
+    if (session.authenticated && currentUser.role === 'admin') {
+      void loadAdminUsers();
+    }
+  }, [session.authenticated, session.userId, currentUser.role, loadAdminUsers]);
 
   const extraChargePaise = extraChargeByTenant[activeTenant.id] ?? 0;
 
@@ -533,6 +561,27 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
+  const registerWorkerWithEmail = async (
+    name: string,
+    email: string,
+    publicIdRaw: string,
+    tenantId: string,
+    password: string
+  ): Promise<ActionResult<{ demoOtp?: string; pendingUserId: string }>> => {
+    const publicId = publicIdRaw.trim().startsWith('@')
+      ? publicIdRaw.trim().toLowerCase()
+      : `@${publicIdRaw.trim().toLowerCase()}`;
+    try {
+      const data = await apiRequest<{ pendingUserId: string; demoOtp?: string }>('/auth/register-worker', {
+        method: 'POST',
+        body: { name, email, publicId, tenantId, password },
+      });
+      return { ok: true, data };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
+    }
+  };
+
   const bootstrapAdmin = async (
     name: string,
     email: string,
@@ -584,32 +633,54 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
-  const verifyEmailOtp = async (userId: string, otp: string): Promise<ActionResult> => {
+  const verifyEmailOtp = async (
+    userId: string,
+    otp: string
+  ): Promise<ActionResult<{ pendingApproval?: boolean }>> => {
     try {
       const data = await apiRequest<{
-        accessToken: string;
-        refreshToken: string;
-        jwtExpiresAtMs: number;
-        user: User;
-        tenant: Tenant;
+        pendingApproval?: boolean;
+        accessToken?: string;
+        refreshToken?: string;
+        jwtExpiresAtMs?: number;
+        user?: User;
+        tenant?: Tenant;
       }>('/auth/verify-otp', {
         method: 'POST',
         body: { userId, otp },
       });
-      saveAuthTokens(data);
-      setUsers([data.user]);
+      if (data.pendingApproval) {
+        return { ok: true, data: { pendingApproval: true } };
+      }
+      const user = data.user;
+      const tenant = data.tenant;
+      if (
+        !data.accessToken ||
+        !data.refreshToken ||
+        typeof data.jwtExpiresAtMs !== 'number' ||
+        !user ||
+        !tenant
+      ) {
+        throw new Error('Backend verification response is missing session data.');
+      }
+      saveAuthTokens({
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
+        jwtExpiresAtMs: data.jwtExpiresAtMs,
+      });
+      setUsers([user]);
       setTenants((previous) =>
-        previous.some((item) => item.id === data.tenant.id)
+        previous.some((item) => item.id === tenant.id)
           ? previous
-          : [...previous, data.tenant]
+          : [...previous, tenant]
       );
       setSession({
         authenticated: true,
-        userId: data.user.id,
-        tenantId: data.user.tenantId,
+        userId: user.id,
+        tenantId: user.tenantId,
         jwtExpiresAtMs: data.jwtExpiresAtMs,
       });
-      return { ok: true };
+      return { ok: true, data: {} };
     } catch (error) {
       return { ok: false, error: getErrorMessage(error) };
     }
@@ -1267,6 +1338,22 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return { ok: true };
   };
 
+  const approveWorker = async (userId: string): Promise<ActionResult<User>> => {
+    if (currentUser.role !== 'admin') return { ok: false, error: 'Admin role required.' };
+    try {
+      const updated = await apiRequest<User>(`/admin/users/${encodeURIComponent(userId)}/status`, {
+        method: 'PATCH',
+        body: { status: 'active' },
+        authenticated: true,
+      });
+      setUsers((previous) => previous.map((user) => (user.id === userId ? updated : user)));
+      appendAudit(currentUser, 'WORKER_APPROVED', updated.publicId, 'success');
+      return { ok: true, data: updated };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
+    }
+  };
+
   const toggleRestaurantActive = (restaurantId: string): ActionResult => {
     if (currentUser.role !== 'admin') return { ok: false, error: 'Admin role required.' };
     const target = restaurants.find((r) => r.id === restaurantId);
@@ -1350,6 +1437,11 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     },
     catalogLoading,
     catalogError,
+    adminUsersLoading,
+    adminUsersError,
+    retryLoadAdminUsers: () => {
+      void loadAdminUsers();
+    },
     session,
     currentUser,
     activeTenant,
@@ -1387,6 +1479,7 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     extraChargePaise,
     cart,
     registerWithEmail,
+    registerWorkerWithEmail,
     bootstrapAdmin,
     requestLoginOtp,
     resendEmailOtp,
@@ -1415,6 +1508,7 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     verifyDeliveryOtp,
     recordCashCollection,
     toggleUserStatus,
+    approveWorker,
     toggleRestaurantActive,
     retryWorkerAssignment,
     setExtraChargePaise,

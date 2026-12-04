@@ -2,6 +2,11 @@ import { adminService } from '../services/adminService.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 export const adminController = {
+  listUsers: asyncHandler(async (req, res) => {
+    const data = await adminService.listUsers(req.auth.tenantId);
+    res.json({ success: true, data });
+  }),
+
   overview: asyncHandler(async (req, res) => {
     const data = await adminService.getOverview(req.auth.tenantId);
     res.json({ success: true, data });

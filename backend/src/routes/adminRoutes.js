@@ -14,6 +14,7 @@ const router = Router();
 router.use(authenticate, requireRole(ROLES.ADMIN));
 
 router.get('/overview', adminController.overview);
+router.get('/users', adminController.listUsers);
 router.patch('/users/:id/status', validate(updateUserStatusSchema), adminController.setUserStatus);
 router.patch(
   '/restaurants/:id/active',

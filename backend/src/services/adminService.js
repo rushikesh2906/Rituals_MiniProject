@@ -10,6 +10,11 @@ import { toUserDto } from './authService.js';
 import { toOrderDtoForStaff } from './orderService.js';
 
 export const adminService = {
+  async listUsers(tenantId) {
+    const users = await userRepository.listByTenant(tenantId);
+    return users.map(toUserDto);
+  },
+
   async getOverview(tenantId) {
     const [users, restaurants, pendingOrders, config, ads, issues, auditEvents] = await Promise.all([
       userRepository.listByTenant(tenantId),
@@ -43,6 +48,10 @@ export const adminService = {
     const nextStatus =
       status ??
       (target.status === USER_STATUS.ACTIVE ? USER_STATUS.SUSPENDED : USER_STATUS.ACTIVE);
+
+    if (target.role === 'worker' && nextStatus === USER_STATUS.ACTIVE && !target.emailVerified) {
+      throw badRequest('Delivery worker must verify their email before approval.', 'WORKER_EMAIL_UNVERIFIED');
+    }
 
     const updated = await userRepository.updateStatusInTenant(
       admin.tenantId,

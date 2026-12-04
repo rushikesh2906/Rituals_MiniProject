@@ -14,6 +14,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
     tenantLoadError,
     retryLoadTenants,
     registerWithEmail,
+    registerWorkerWithEmail,
     bootstrapAdmin,
     requestLoginOtp,
     resendEmailOtp,
@@ -21,7 +22,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
   } = useRituals();
 
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [step, setStep] = useState<'credentials' | 'otp'>('credentials');
+  const [step, setStep] = useState<'credentials' | 'otp' | 'approval'>('credentials');
   const [name, setName] = useState('');
   const [publicId, setPublicId] = useState('');
   const [email, setEmail] = useState('');
@@ -67,6 +68,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
   }, [requiredRole]);
 
   const canBootstrap = requiredRole === 'admin' && bootstrapAvailable;
+  const canRegisterWorker = requiredRole === 'worker';
 
   const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,9 +77,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
     setBusy(true);
     try {
       if (mode === 'register') {
-        const res =
-          requiredRole === 'admin'
-            ? await bootstrapAdmin(name, email, publicId, tenantId, password, setupToken)
+        const res = requiredRole === 'admin'
+          ? await bootstrapAdmin(name, email, publicId, tenantId, password, setupToken)
+          : requiredRole === 'worker'
+            ? await registerWorkerWithEmail(name, email, publicId, tenantId, password)
             : await registerWithEmail(name, email, publicId, tenantId, password);
         if (!res.ok || !res.data) {
           setError(res.error ?? 'Registration failed.');
@@ -86,11 +89,13 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
         setPendingUserId(res.data.pendingUserId);
         setIssuedDemoOtp(res.data.demoOtp ?? '');
         if (requiredRole === 'admin') setBootstrapAvailable(false);
-        setInfo(
-          res.data.demoOtp
+        setInfo(requiredRole === 'worker'
+          ? res.data.demoOtp
+            ? 'Worker application created. Enter the test OTP; an administrator must approve your account after email verification.'
+            : 'Worker application created. Check your email for the verification code, then wait for administrator approval.'
+          : res.data.demoOtp
             ? 'Account created. Enter the test OTP below to verify your email.'
-            : 'Account created. Check your email for the 6-digit verification code.'
-        );
+            : 'Account created. Check your email for the 6-digit verification code.');
       } else {
         const res = await requestLoginOtp(email, password);
         if (!res.ok || !res.data) {
@@ -117,7 +122,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
     setBusy(true);
     try {
       const res = await verifyEmailOtp(pendingUserId, otpInput);
-      if (!res.ok) setError(res.error ?? 'OTP verification failed.');
+      if (!res.ok) {
+        setError(res.error ?? 'OTP verification failed.');
+      } else if (res.data?.pendingApproval) {
+        setInfo('Your email is verified. A campus administrator must approve your delivery worker account before you can sign in.');
+        setStep('approval');
+      }
     } finally {
       setBusy(false);
     }
@@ -162,20 +172,26 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
                   : requiredRole === 'manager'
                     ? 'Restaurant manager sign in'
                     : requiredRole === 'worker'
-                      ? 'Delivery worker sign in'
+                      ? mode === 'register'
+                        ? 'Delivery worker registration'
+                        : 'Delivery worker sign in'
                     : 'Rituals Campus Access'}
               </h1>
               <p className="text-sm text-light-on-surface-variant">
                 {requiredRole === 'admin' && mode === 'register'
                   ? 'Create the first administrator account and verify its email OTP.'
+                  : requiredRole === 'worker' && mode === 'register'
+                    ? 'Verify your email first; delivery access starts only after administrator approval.'
                   : requiredRole
                     ? 'Sign in with your provisioned account and verify the email OTP.'
-                  : 'Email OTP verification &amp; tenant-scoped JWT session'}
+                    : 'Email OTP verification &amp; tenant-scoped JWT session'}
               </p>
             </div>
           </div>
 
-          {(!requiredRole || (requiredRole === 'admin' && mode === 'register')) && tenantLoadError && (
+          {(!requiredRole ||
+            (requiredRole === 'admin' && mode === 'register') ||
+            (requiredRole === 'worker' && mode === 'register')) && tenantLoadError && (
             <p className="text-xs font-semibold text-light-error bg-light-error-container px-3 py-2 rounded">
               Could not load campus accounts: {tenantLoadError}
             </p>
@@ -187,7 +203,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
             </p>
           )}
 
-          {(!requiredRole || canBootstrap) && (
+          {(!requiredRole || canBootstrap || canRegisterWorker) && (
             <div className="grid grid-cols-2 gap-1 p-1 rounded bg-light-surface-container-low border border-light-outline-variant">
               <button
                 type="button"
@@ -217,7 +233,11 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
                     : 'text-light-on-surface-variant hover:text-light-on-surface'
                 }`}
               >
-                {requiredRole === 'admin' ? 'First admin setup' : 'Register student'}
+                {requiredRole === 'admin'
+                  ? 'First admin setup'
+                  : requiredRole === 'worker'
+                    ? 'Register delivery worker'
+                    : 'Register student'}
               </button>
             </div>
           )}
@@ -227,6 +247,11 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
               {requiredRole === 'admin' && mode === 'register' && (
                 <p className="text-xs text-light-on-surface-variant">
                   This one-time setup closes as soon as the first administrator account is created.
+                </p>
+              )}
+              {requiredRole === 'worker' && mode === 'register' && (
+                <p className="text-xs text-light-on-surface-variant">
+                  Verify your email first. A campus administrator must approve your account before delivery access is enabled.
                 </p>
               )}
               {mode === 'register' && (
@@ -360,11 +385,13 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
                   : mode === 'register'
                     ? requiredRole === 'admin'
                       ? 'Create first admin & send OTP'
-                      : 'Create account & send OTP'
+                      : requiredRole === 'worker'
+                        ? 'Apply as delivery worker'
+                        : 'Create account & send OTP'
                     : 'Request Email OTP'}
               </button>
             </form>
-          ) : (
+          ) : step === 'otp' ? (
             <form onSubmit={handleVerifyOtp} className="flex flex-col gap-4">
               {info && (
                 <p className="text-xs font-semibold text-light-secondary bg-light-secondary-container/40 px-3 py-2 rounded">
@@ -432,6 +459,21 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
                 Use a different email
               </button>
             </form>
+          ) : (
+            <div className="flex flex-col gap-4" role="status">
+              <p className="rounded bg-light-secondary-container/40 px-3 py-3 text-sm text-light-on-surface">
+                {info}
+              </p>
+              <p className="text-sm text-light-on-surface-variant">
+                You can sign in as a delivery worker after an administrator approves your application.
+              </p>
+              <a
+                href="/"
+                className="self-start text-sm font-semibold text-light-primary underline"
+              >
+                Back to public menu
+              </a>
+            </div>
           )}
         </section>
 
@@ -450,6 +492,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
             {requiredRole
               ? requiredRole === 'admin' && bootstrapAvailable
                 ? 'No administrator account exists yet. First-admin setup requires the one-time token configured on the backend; never put that token in Vite environment variables.'
+                : requiredRole === 'worker' && mode === 'register'
+                  ? 'New delivery worker accounts must verify their email and then be approved by a campus administrator.'
                 : 'This workspace requires an account provisioned with the matching role. Student registration is not available on this page.'
               : 'Sign in or register with your campus details. New registrations are saved in the connected database and activated after email OTP verification.'}
           </p>
