@@ -34,11 +34,9 @@ export const catalogRepository = {
   },
 
   findProductsByIdsInTenant(tenantId, restaurantId, productIds) {
-    return ProductModel.find({
-      tenantId,
-      restaurantId,
-      id: { $in: productIds },
-    }).lean();
+    return ProductModel.collection
+      .find({ tenantId, restaurantId, id: { $in: productIds } })
+      .toArray();
   },
 
   createProduct(doc) {

@@ -373,6 +373,10 @@ export const authService = {
       await userRepository.revokeAllUserRefreshSessions(existing.userId);
       throw unauthorized('Refresh session already revoked.', 'SESSION_REVOKED');
     }
+    if (existing.expiresAtMs <= Date.now()) {
+      await userRepository.revokeRefreshSession(existing.jti);
+      throw unauthorized('Refresh token has expired.', 'INVALID_REFRESH_TOKEN');
+    }
 
     const user = await userRepository.findById(existing.userId);
     if (!user || user.status !== USER_STATUS.ACTIVE || !user.emailVerified) {

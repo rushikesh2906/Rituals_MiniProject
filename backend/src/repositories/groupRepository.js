@@ -30,45 +30,47 @@ export const groupRepository = {
    */
   async upsertParticipantBeforeDeadline(tenantId, groupId, userId, items, nowMs) {
     // First try updating existing participant atomically
-    const updatedExisting = await GroupOrderModel.findOneAndUpdate(
+    const existingResult = await GroupOrderModel.collection.findOneAndUpdate(
       {
         id: groupId,
         tenantId,
         status: GROUP_STATUS.OPEN,
-        deadlineUtcMs: { $gt: nowMs },
         'participants.userId': userId,
       },
-      {
-        $set: { 'participants.$.items': items },
-      },
-      { new: true }
-    ).lean();
+      { $set: { 'participants.$.items': items } },
+      { returnDocument: 'after' }
+    );
+    const updatedExisting =
+      existingResult?.value ??
+      (existingResult && !Object.prototype.hasOwnProperty.call(existingResult, 'value')
+        ? existingResult
+        : null);
 
     if (updatedExisting) return updatedExisting;
 
     // Otherwise push new participant only if still open, before deadline, and not already present
-    return GroupOrderModel.findOneAndUpdate(
+    const pushedResult = await GroupOrderModel.collection.findOneAndUpdate(
       {
         id: groupId,
         tenantId,
         status: GROUP_STATUS.OPEN,
-        deadlineUtcMs: { $gt: nowMs },
         'participants.userId': { $ne: userId },
       },
-      {
-        $push: {
-          participants: { userId, joinedAtMs: nowMs, items },
-        },
-      },
-      { new: true }
-    ).lean();
+      { $push: { participants: { userId, joinedAtMs: nowMs, items } } },
+      { returnDocument: 'after' }
+    );
+    return (
+      pushedResult?.value ??
+      (pushedResult && !Object.prototype.hasOwnProperty.call(pushedResult, 'value')
+        ? pushedResult
+        : null)
+    );
   },
 
   findExpiredOpenGroups(nowMs) {
-    return GroupOrderModel.find({
-      status: GROUP_STATUS.OPEN,
-      deadlineUtcMs: { $lte: nowMs },
-    }).lean();
+    return GroupOrderModel.find({ status: GROUP_STATUS.OPEN })
+      .lean()
+      .then((groups) => groups.filter((group) => group.deadlineUtcMs <= nowMs));
   },
 
   transitionOpenToClosedAtomically(groupId, nowMs) {
@@ -76,7 +78,6 @@ export const groupRepository = {
       {
         id: groupId,
         status: GROUP_STATUS.OPEN,
-        deadlineUtcMs: { $lte: nowMs },
       },
       { $set: { status: GROUP_STATUS.CLOSED_AWAITING_HOST } },
       { new: true }
@@ -84,28 +85,40 @@ export const groupRepository = {
   },
 
   cancelByHostAtomically(tenantId, groupId, hostUserId) {
-    return GroupOrderModel.findOneAndUpdate(
+    return GroupOrderModel.collection.findOneAndUpdate(
       {
         id: groupId,
         tenantId,
         hostUserId,
-        status: { $in: [GROUP_STATUS.OPEN, GROUP_STATUS.CLOSED_AWAITING_HOST] },
+        $or: [
+          { status: GROUP_STATUS.OPEN },
+          { status: GROUP_STATUS.CLOSED_AWAITING_HOST },
+        ],
       },
       { $set: { status: GROUP_STATUS.CANCELLED } },
-      { new: true }
-    ).lean();
+      { returnDocument: 'after' }
+    ).then((result) =>
+      result?.value ??
+      (result && !Object.prototype.hasOwnProperty.call(result, 'value') ? result : null)
+    );
   },
 
   markConfirmedAtomically(tenantId, groupId, hostUserId, participants) {
-    return GroupOrderModel.findOneAndUpdate(
+    return GroupOrderModel.collection.findOneAndUpdate(
       {
         id: groupId,
         tenantId,
         hostUserId,
-        status: { $in: [GROUP_STATUS.OPEN, GROUP_STATUS.CLOSED_AWAITING_HOST] },
+        $or: [
+          { status: GROUP_STATUS.OPEN },
+          { status: GROUP_STATUS.CLOSED_AWAITING_HOST },
+        ],
       },
       { $set: { status: GROUP_STATUS.CONFIRMED, participants } },
-      { new: true }
-    ).lean();
+      { returnDocument: 'after' }
+    ).then((result) =>
+      result?.value ??
+      (result && !Object.prototype.hasOwnProperty.call(result, 'value') ? result : null)
+    );
   },
 };

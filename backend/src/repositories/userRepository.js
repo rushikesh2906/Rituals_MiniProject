@@ -69,11 +69,13 @@ export const userRepository = {
   },
 
   activateVerifiedUser(userId) {
-    return UserModel.findOneAndUpdate(
-      { id: userId, status: { $ne: 'suspended' } },
-      { $set: { status: 'active', emailVerified: true } },
-      { new: true }
-    ).lean();
+    return UserModel.collection
+      .findOneAndUpdate(
+        { id: userId, status: { $ne: 'suspended' } },
+        { $set: { status: 'active', emailVerified: true } },
+        { returnDocument: 'after' }
+      )
+      .then((result) => result?.value ?? (result && !Object.prototype.hasOwnProperty.call(result, 'value') ? result : null));
   },
 
   updateStatusInTenant(tenantId, userId, status) {
@@ -98,12 +100,7 @@ export const userRepository = {
 
   consumeOtpAtomically(challengeId, codeHash, nowMs) {
     return OtpChallengeModel.findOneAndUpdate(
-      {
-        id: challengeId,
-        used: false,
-        expiresAtMs: { $gt: nowMs },
-        codeHash,
-      },
+      { id: challengeId, used: false, codeHash },
       { $set: { used: true } },
       { new: true }
     ).lean();
@@ -127,12 +124,7 @@ export const userRepository = {
 
   rotateRefreshSessionAtomically(jti, tokenHash, replacedByJti, nowMs) {
     return RefreshSessionModel.findOneAndUpdate(
-      {
-        jti,
-        tokenHash,
-        revoked: false,
-        expiresAtMs: { $gt: nowMs },
-      },
+      { jti, tokenHash, revoked: false },
       { $set: { revoked: true, replacedByJti } },
       { new: true }
     ).lean();

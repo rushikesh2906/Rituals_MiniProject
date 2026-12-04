@@ -25,14 +25,16 @@ export const notificationRepository = {
     return OutboxEventModel.create(doc);
   },
 
-  claimDueOutboxEvent(nowMs) {
+  async claimDueOutboxEvent(nowMs) {
+    const candidates = await OutboxEventModel.find({ status: 'pending' })
+      .sort({ createdAtMs: 1 })
+      .lean();
+    const due = candidates.find((event) => event.nextAttemptAtMs <= nowMs);
+    if (!due) return null;
     return OutboxEventModel.findOneAndUpdate(
-      {
-        status: 'pending',
-        nextAttemptAtMs: { $lte: nowMs },
-      },
+      { id: due.id, status: 'pending' },
       { $set: { status: 'processing' } },
-      { sort: { createdAtMs: 1 }, new: true }
+      { new: true }
     ).lean();
   },
 

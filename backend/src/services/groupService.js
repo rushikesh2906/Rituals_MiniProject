@@ -173,6 +173,9 @@ export const groupService = {
 
     const resolvedItems = await resolveItemsFromCatalog(user.tenantId, target.restaurantId, items);
     const nowMs = Date.now();
+    if (target.status !== 'open' || target.deadlineUtcMs <= nowMs) {
+      throw conflict('Group has already closed at its deadline.', 'DEADLINE_PASSED');
+    }
 
     const updated = await groupRepository.upsertParticipantBeforeDeadline(
       user.tenantId,

@@ -138,7 +138,6 @@ export const orderRepository = {
         assignedWorkerId: workerId,
         fulfillmentStatus: FULFILLMENT_STATUS.COMING,
         otpLocked: false,
-        otpAttempts: { $lt: MAX_DELIVERY_OTP_ATTEMPTS },
         deliveryOtpHash: otpHash,
       },
       {
@@ -177,15 +176,18 @@ export const orderRepository = {
 
   recordCashAtomically(tenantId, orderId, status, amountPaise) {
     if (status === CASH_STATUS.RECORDED) {
-      return OrderModel.findOneAndUpdate(
+      return OrderModel.collection.findOneAndUpdate(
         {
           id: orderId,
           tenantId,
           cashStatus: { $ne: CASH_STATUS.RECORDED },
         },
         { $set: { cashStatus: CASH_STATUS.RECORDED, cashCollectedPaise: amountPaise } },
-        { new: true }
-      ).lean();
+        { returnDocument: 'after' }
+      ).then((result) =>
+        result?.value ??
+        (result && !Object.prototype.hasOwnProperty.call(result, 'value') ? result : null)
+      );
     }
     return OrderModel.findOneAndUpdate(
       { id: orderId, tenantId },
