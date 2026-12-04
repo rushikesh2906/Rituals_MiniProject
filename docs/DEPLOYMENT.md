@@ -7,6 +7,7 @@
 - `MONGODB_TRANSACTIONS` (`true` | `false`, enable multi-doc transactions on replica set)
 - `JWT_ACCESS_SECRET` (32+ char secret)
 - `JWT_REFRESH_SECRET` (32+ char secret)
+- `ADMIN_BOOTSTRAP_TOKEN` (optional; random 32+ character token used only to create the first administrator)
 - `JWT_ACCESS_TTL` (default `15m`)
 - `JWT_REFRESH_TTL_DAYS` (default `7`)
 - `OTP_ENCRYPTION_KEY` (32-byte hex/base64 secret for AES-256-GCM host delivery OTP storage)
@@ -29,7 +30,9 @@
 
 ## Frontend Access & Pilot Seed Instructions
 - The frontend is a single-page application. Vercel rewrites `/admin` and `/restaurant-login` to its entry point, where role-specific sign-in forms are shown.
-- Administrator and restaurant manager accounts must be provisioned; public registration is for students only.
+- Public registration is for students only. To create the first administrator, generate a token with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`, set it as `ADMIN_BOOTSTRAP_TOKEN` in the backend's secret environment, then use the one-time setup form at `/admin`. The API refuses setup if any administrator already exists and uses a unique database constraint to prevent concurrent first-admin registrations.
+- The new administrator verifies their email using the OTP sent by the backend, then signs in through `/admin`. Remove `ADMIN_BOOTSTRAP_TOKEN` from the backend environment after setup and redeploy; never set it as a `VITE_*` variable or commit it. The setup route is disabled after an admin record exists.
+- Restaurant manager accounts must still be provisioned; `/restaurant-login` has no public registration.
 - **Seeding Pilot Data**:
   - Development/pilot environments only: run `npm run seed` inside `backend/`. It creates sample records; do not run it against production data.
 - **Commands**:

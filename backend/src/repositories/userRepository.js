@@ -12,6 +12,10 @@ export const userRepository = {
     return TenantModel.find({ active: true }).sort({ name: 1 }).lean();
   },
 
+  hasAdmin() {
+    return UserModel.exists({ role: 'admin' });
+  },
+
   findByEmailWithPassword(email) {
     return UserModel.findOne({ email: email.toLowerCase() }).select('+passwordHash').lean();
   },

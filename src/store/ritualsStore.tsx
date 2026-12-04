@@ -89,6 +89,7 @@ interface RitualsContextValue {
 
   // Auth & Role Switching
   registerWithEmail: (name: string, email: string, publicId: string, tenantId: string, password: string) => Promise<ActionResult<{ demoOtp?: string; pendingUserId: string }>>;
+  bootstrapAdmin: (name: string, email: string, publicId: string, tenantId: string, password: string, setupToken: string) => Promise<ActionResult<{ demoOtp?: string; pendingUserId: string }>>;
   requestLoginOtp: (email: string, password: string) => Promise<ActionResult<{ demoOtp?: string; userId: string }>>;
   resendEmailOtp: (email: string) => Promise<ActionResult<{ demoOtp?: string; userId: string }>>;
   verifyEmailOtp: (userId: string, otp: string) => Promise<ActionResult>;
@@ -493,6 +494,28 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const data = await apiRequest<{ pendingUserId: string; demoOtp?: string }>('/auth/register', {
         method: 'POST',
         body: { name, email, publicId, tenantId, password },
+      });
+      return { ok: true, data };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
+    }
+  };
+
+  const bootstrapAdmin = async (
+    name: string,
+    email: string,
+    publicIdRaw: string,
+    tenantId: string,
+    password: string,
+    setupToken: string
+  ): Promise<ActionResult<{ demoOtp?: string; pendingUserId: string }>> => {
+    const publicId = publicIdRaw.trim().startsWith('@')
+      ? publicIdRaw.trim().toLowerCase()
+      : `@${publicIdRaw.trim().toLowerCase()}`;
+    try {
+      const data = await apiRequest<{ pendingUserId: string; demoOtp?: string }>('/auth/bootstrap-admin', {
+        method: 'POST',
+        body: { name, email, publicId, tenantId, password, setupToken },
       });
       return { ok: true, data };
     } catch (error) {
@@ -1323,6 +1346,7 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     extraChargePaise,
     cart,
     registerWithEmail,
+    bootstrapAdmin,
     requestLoginOtp,
     resendEmailOtp,
     verifyEmailOtp,

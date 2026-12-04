@@ -19,11 +19,16 @@ const userSchema = new mongoose.Schema(
     },
     emailVerified: { type: Boolean, default: false },
     restaurantId: { type: String, required: false },
+    isBootstrapAdmin: { type: Boolean, default: false },
   },
   { timestamps: true, versionKey: false }
 );
 
 userSchema.index({ tenantId: 1, publicId: 1 }, { unique: true });
 userSchema.index({ tenantId: 1, role: 1, status: 1 });
+userSchema.index(
+  { isBootstrapAdmin: 1 },
+  { unique: true, partialFilterExpression: { isBootstrapAdmin: true } }
+);
 
 export const UserModel = mongoose.model('User', userSchema);

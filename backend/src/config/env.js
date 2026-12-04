@@ -17,6 +17,7 @@ function toBool(value, fallback = false) {
 
 const nodeEnv = process.env.NODE_ENV || 'development';
 const isProd = nodeEnv === 'production';
+const adminBootstrapToken = process.env.ADMIN_BOOTSTRAP_TOKEN?.trim() || '';
 
 if (isProd) {
   const required = ['MONGODB_URI', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'OTP_ENCRYPTION_KEY'];
@@ -25,6 +26,10 @@ if (isProd) {
       throw new Error(`Missing required production environment variable: ${key}`);
     }
   }
+}
+
+if (adminBootstrapToken && adminBootstrapToken.length < 32) {
+  throw new Error('ADMIN_BOOTSTRAP_TOKEN must contain at least 32 characters when configured.');
 }
 
 export const env = {
@@ -36,6 +41,7 @@ export const env = {
   mongodbTransactions: toBool(process.env.MONGODB_TRANSACTIONS, false),
   jwtAccessSecret: process.env.JWT_ACCESS_SECRET || 'dev-only-access-secret-change-in-prod-32c',
   jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || 'dev-only-refresh-secret-change-in-prod-32c',
+  adminBootstrapToken,
   jwtAccessTtl: process.env.JWT_ACCESS_TTL || '15m',
   jwtRefreshTtlDays: toInt(process.env.JWT_REFRESH_TTL_DAYS, 7),
   otpEncryptionKey:

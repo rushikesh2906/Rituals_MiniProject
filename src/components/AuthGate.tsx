@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRituals } from '../store/ritualsStore';
 import type { UserRole } from '../types/rituals';
+import { apiRequest } from '../utils/api';
 
 interface AuthGateProps {
   requiredRole?: Extract<UserRole, 'admin' | 'manager'>;
@@ -13,6 +14,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
     tenantLoadError,
     retryLoadTenants,
     registerWithEmail,
+    bootstrapAdmin,
     requestLoginOtp,
     resendEmailOtp,
     verifyEmailOtp,
@@ -25,6 +27,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [tenantId, setTenantId] = useState('');
+  const [setupToken, setSetupToken] = useState('');
+  const [bootstrapAvailable, setBootstrapAvailable] = useState(false);
+  const [bootstrapStatusLoading, setBootstrapStatusLoading] = useState(requiredRole === 'admin');
+  const [bootstrapStatusError, setBootstrapStatusError] = useState('');
   const [pendingUserId, setPendingUserId] = useState('');
   const [otpInput, setOtpInput] = useState('');
   const [issuedDemoOtp, setIssuedDemoOtp] = useState('');
@@ -36,6 +42,32 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
     if (!tenantId && tenants[0]) setTenantId(tenants[0].id);
   }, [tenantId, tenants]);
 
+  useEffect(() => {
+    if (requiredRole !== 'admin') return;
+    let active = true;
+    setBootstrapStatusLoading(true);
+    setBootstrapStatusError('');
+    void apiRequest<{ available: boolean }>('/auth/admin-bootstrap-status')
+      .then(({ available }) => {
+        if (active) setBootstrapAvailable(available);
+      })
+      .catch((statusError: unknown) => {
+        if (active) {
+          setBootstrapStatusError(
+            statusError instanceof Error ? statusError.message : 'Could not check first-admin setup.'
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setBootstrapStatusLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [requiredRole]);
+
+  const canBootstrap = requiredRole === 'admin' && bootstrapAvailable;
+
   const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -43,13 +75,17 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
     setBusy(true);
     try {
       if (mode === 'register') {
-        const res = await registerWithEmail(name, email, publicId, tenantId, password);
+        const res =
+          requiredRole === 'admin'
+            ? await bootstrapAdmin(name, email, publicId, tenantId, password, setupToken)
+            : await registerWithEmail(name, email, publicId, tenantId, password);
         if (!res.ok || !res.data) {
           setError(res.error ?? 'Registration failed.');
           return;
         }
         setPendingUserId(res.data.pendingUserId);
         setIssuedDemoOtp(res.data.demoOtp ?? '');
+        if (requiredRole === 'admin') setBootstrapAvailable(false);
         setInfo(
           res.data.demoOtp
             ? 'Account created. Enter the test OTP below to verify your email.'
@@ -120,26 +156,36 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
             <div>
               <h1 className="font-headline text-2xl font-bold text-light-on-surface">
                 {requiredRole === 'admin'
-                  ? 'Administrator sign in'
+                  ? mode === 'register'
+                    ? 'Set up first administrator'
+                    : 'Administrator sign in'
                   : requiredRole === 'manager'
                     ? 'Restaurant manager sign in'
                     : 'Rituals Campus Access'}
               </h1>
               <p className="text-sm text-light-on-surface-variant">
-                {requiredRole
-                  ? 'Sign in with your provisioned account and verify the email OTP.'
+                {requiredRole === 'admin' && mode === 'register'
+                  ? 'Create the first administrator account and verify its email OTP.'
+                  : requiredRole
+                    ? 'Sign in with your provisioned account and verify the email OTP.'
                   : 'Email OTP verification &amp; tenant-scoped JWT session'}
               </p>
             </div>
           </div>
 
-          {!requiredRole && tenantLoadError && (
+          {(!requiredRole || (requiredRole === 'admin' && mode === 'register')) && tenantLoadError && (
             <p className="text-xs font-semibold text-light-error bg-light-error-container px-3 py-2 rounded">
               Could not load campus accounts: {tenantLoadError}
             </p>
           )}
 
-          {!requiredRole && (
+          {requiredRole === 'admin' && bootstrapStatusError && (
+            <p className="text-xs font-semibold text-light-error bg-light-error-container px-3 py-2 rounded">
+              Could not check first-admin setup: {bootstrapStatusError}
+            </p>
+          )}
+
+          {(!requiredRole || canBootstrap) && (
             <div className="grid grid-cols-2 gap-1 p-1 rounded bg-light-surface-container-low border border-light-outline-variant">
               <button
                 type="button"
@@ -154,7 +200,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
                     : 'text-light-on-surface-variant hover:text-light-on-surface'
                 }`}
               >
-                Sign in with OTP
+                {requiredRole === 'admin' ? 'Admin sign in' : 'Sign in with OTP'}
               </button>
               <button
                 type="button"
@@ -169,13 +215,18 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
                     : 'text-light-on-surface-variant hover:text-light-on-surface'
                 }`}
               >
-                Register student
+                {requiredRole === 'admin' ? 'First admin setup' : 'Register student'}
               </button>
             </div>
           )}
 
           {step === 'credentials' ? (
             <form onSubmit={handleRequestOtp} className="flex flex-col gap-4">
+              {requiredRole === 'admin' && mode === 'register' && (
+                <p className="text-xs text-light-on-surface-variant">
+                  This one-time setup closes as soon as the first administrator account is created.
+                </p>
+              )}
               {mode === 'register' && (
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -242,6 +293,23 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
                       </p>
                     )}
                   </div>
+                  {requiredRole === 'admin' && (
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor="auth-setup-token" className="text-xs font-semibold text-light-on-surface">
+                        One-time setup token
+                      </label>
+                      <input
+                        id="auth-setup-token"
+                        type="password"
+                        required
+                        minLength={32}
+                        autoComplete="off"
+                        value={setupToken}
+                        onChange={(e) => setSetupToken(e.target.value)}
+                        className="rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-sm text-light-on-surface focus:border-light-primary focus:outline-none"
+                      />
+                    </div>
+                  )}
                 </>
               )}
 
@@ -288,7 +356,9 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
                 {busy
                   ? 'Please wait…'
                   : mode === 'register'
-                    ? 'Create account & send OTP'
+                    ? requiredRole === 'admin'
+                      ? 'Create first admin & send OTP'
+                      : 'Create account & send OTP'
                     : 'Request Email OTP'}
               </button>
             </form>
@@ -351,7 +421,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
               </div>
               <button
                 type="button"
-                onClick={() => setStep('credentials')}
+                onClick={() => {
+                  setStep('credentials');
+                  if (requiredRole === 'admin') setMode('login');
+                }}
                 className="text-xs text-light-on-surface-variant hover:text-light-on-surface underline self-start"
               >
                 Use a different email
@@ -371,9 +444,19 @@ export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
           </h2>
           <p className="text-xs text-light-on-surface-variant">
             {requiredRole
-              ? 'This workspace requires an account provisioned with the matching role. Student registration is not available on this page.'
+              ? requiredRole === 'admin' && bootstrapAvailable
+                ? 'No administrator account exists yet. First-admin setup requires the one-time token configured on the backend; never put that token in Vite environment variables.'
+                : 'This workspace requires an account provisioned with the matching role. Student registration is not available on this page.'
               : 'Sign in or register with your campus details. New registrations are saved in the connected database and activated after email OTP verification.'}
           </p>
+          {requiredRole === 'admin' && bootstrapStatusLoading && (
+            <p className="text-xs text-light-on-surface-variant">Checking first-admin setup availability…</p>
+          )}
+          {requiredRole === 'admin' && !bootstrapStatusLoading && !bootstrapAvailable && (
+            <p className="text-xs text-light-on-surface-variant">
+              First-admin setup is unavailable or has already been completed.
+            </p>
+          )}
           {!requiredRole && (
             <div className="mt-2 rounded bg-light-surface-container-low p-3 text-xs text-light-on-surface-variant">
               <p className="font-semibold text-light-on-surface">Need a campus listed?</p>

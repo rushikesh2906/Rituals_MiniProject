@@ -11,6 +11,7 @@ const cachedBinary = path.join(cacheDir, 'mongod-win32-x64-4.4.29.exe');
 process.env.NODE_ENV = 'test';
 process.env.BCRYPT_ROUNDS = '4';
 process.env.EXPOSE_DEMO_OTP = 'true';
+process.env.ADMIN_BOOTSTRAP_TOKEN = 'test-first-admin-setup-token-32-characters';
 process.env.MONGODB_TRANSACTIONS = 'false';
 process.env.MONGOMS_DOWNLOAD_DIR = cacheDir;
 

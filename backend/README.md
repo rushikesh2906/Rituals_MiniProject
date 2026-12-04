@@ -22,6 +22,7 @@ cp .env.example .env
 ```
 
 Edit `.env` with your `MONGODB_URI`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `OTP_ENCRYPTION_KEY`, and SMTP credentials.
+To register the first administrator, generate a token with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`, temporarily set it as `ADMIN_BOOTSTRAP_TOKEN` in the backend environment, and use the one-time setup form at `/admin`. Remove the token after registration. The backend disables bootstrap once an admin account exists; the token must never be exposed in frontend configuration.
 
 ## Seeding Pilot Data
 ```bash

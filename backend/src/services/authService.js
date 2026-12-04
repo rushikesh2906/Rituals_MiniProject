@@ -4,7 +4,7 @@ import { env } from '../config/env.js';
 import { EMAIL_OTP_TTL_MS, ROLES, USER_STATUS } from '../constants/index.js';
 import { notificationRepository } from '../repositories/notificationRepository.js';
 import { userRepository } from '../repositories/userRepository.js';
-import { generateId, generateNumericOtp, sha256 } from '../utils/crypto.js';
+import { generateId, generateNumericOtp, sha256, timingSafeEqualStr } from '../utils/crypto.js';
 import { badRequest, conflict, forbidden, unauthorized } from '../utils/errors.js';
 import { recordAnalytics, recordAudit } from './auditService.js';
 
@@ -114,61 +114,108 @@ async function createAndQueueOtp(user, purpose) {
   return { otp, expiresAtMs };
 }
 
-export const authService = {
-  async listTenants() {
-    return userRepository.listActiveTenants();
-  },
+async function createPendingUser({
+  name,
+  email,
+  publicId,
+  password,
+  tenantId,
+  role,
+  requestId,
+  isBootstrapAdmin = false,
+}) {
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanPublicId = normalizePublicId(publicId);
 
-  async registerWithEmail({ name, email, publicId, password, tenantId, requestId }) {
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanPublicId = normalizePublicId(publicId);
+  const tenant = await userRepository.findTenantById(tenantId);
+  if (!tenant) {
+    throw badRequest('Selected college campus tenant does not exist.', 'INVALID_TENANT');
+  }
 
-    const tenant = await userRepository.findTenantById(tenantId);
-    if (!tenant) {
-      throw badRequest('Selected college campus tenant does not exist.', 'INVALID_TENANT');
-    }
+  const existingEmail = await userRepository.findByEmail(cleanEmail);
+  if (existingEmail) {
+    throw conflict('Email already registered.', 'EMAIL_TAKEN');
+  }
 
-    const existingEmail = await userRepository.findByEmail(cleanEmail);
-    if (existingEmail) {
-      throw conflict('Email already registered.', 'EMAIL_TAKEN');
-    }
+  const existingPublicId = await userRepository.findByPublicIdInTenant(tenantId, cleanPublicId);
+  if (existingPublicId) {
+    throw conflict('Public ID already claimed in this campus.', 'PUBLIC_ID_TAKEN');
+  }
 
-    const existingPublicId = await userRepository.findByPublicIdInTenant(tenantId, cleanPublicId);
-    if (existingPublicId) {
-      throw conflict('Public ID already claimed in this campus.', 'PUBLIC_ID_TAKEN');
-    }
-
-    const passwordHash = await bcrypt.hash(password, env.bcryptRounds);
-    const created = await userRepository.createUser({
+  const passwordHash = await bcrypt.hash(password, env.bcryptRounds);
+  let created;
+  try {
+    created = await userRepository.createUser({
       id: generateId('u'),
       publicId: cleanPublicId,
       name: name.trim(),
       initials: computeInitials(name),
       email: cleanEmail,
       passwordHash,
-      role: ROLES.CUSTOMER,
+      role,
       tenantId,
       status: USER_STATUS.PENDING,
       emailVerified: false,
+      ...(isBootstrapAdmin ? { isBootstrapAdmin: true } : {}),
     });
+  } catch (error) {
+    if (isBootstrapAdmin && error?.code === 11000 && error?.keyPattern?.isBootstrapAdmin) {
+      throw conflict('First administrator setup has already been claimed.', 'ADMIN_BOOTSTRAP_CLAIMED');
+    }
+    throw error;
+  }
 
-    const { otp, expiresAtMs } = await createAndQueueOtp(created, 'register');
-    await recordAudit({
-      tenantId,
-      actorId: created.id,
-      actorPublicId: created.publicId,
-      role: created.role,
-      action: 'REGISTER_PENDING',
-      entityId: created.id,
-      outcome: 'success',
-      requestId,
-    });
+  const { otp, expiresAtMs } = await createAndQueueOtp(created, 'register');
+  await recordAudit({
+    tenantId,
+    actorId: created.id,
+    actorPublicId: created.publicId,
+    role: created.role,
+    action: isBootstrapAdmin ? 'ADMIN_BOOTSTRAP_PENDING' : 'REGISTER_PENDING',
+    entityId: created.id,
+    outcome: 'success',
+    requestId,
+  });
 
+  return {
+    pendingUserId: created.id,
+    expiresAtMs,
+    ...(env.exposeDemoOtp ? { demoOtp: otp } : {}),
+  };
+}
+
+export const authService = {
+  async listTenants() {
+    return userRepository.listActiveTenants();
+  },
+
+  async getAdminBootstrapStatus() {
     return {
-      pendingUserId: created.id,
-      expiresAtMs,
-      ...(env.exposeDemoOtp ? { demoOtp: otp } : {}),
+      available: Boolean(env.adminBootstrapToken) && !(await userRepository.hasAdmin()),
     };
+  },
+
+  async bootstrapAdmin({ setupToken, ...userInput }) {
+    if (!env.adminBootstrapToken) {
+      throw forbidden('First administrator setup is not enabled.', 'ADMIN_BOOTSTRAP_DISABLED');
+    }
+    if (!timingSafeEqualStr(setupToken, env.adminBootstrapToken)) {
+      throw unauthorized('Invalid administrator setup token.', 'INVALID_BOOTSTRAP_TOKEN');
+    }
+    if (await userRepository.hasAdmin()) {
+      throw conflict('An administrator account already exists.', 'ADMIN_ALREADY_EXISTS');
+    }
+
+    return createPendingUser({
+      ...userInput,
+      role: ROLES.ADMIN,
+      requestId: userInput.requestId,
+      isBootstrapAdmin: true,
+    });
+  },
+
+  async registerWithEmail(userInput) {
+    return createPendingUser({ ...userInput, role: ROLES.CUSTOMER });
   },
 
   async requestLoginOtp({ email, password, requestId }) {

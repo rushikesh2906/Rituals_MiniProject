@@ -164,3 +164,66 @@ test('Multi-tenant isolation and social graph rules', async () => {
   const priyaEdges = followingRes.body.data.edges.filter((e) => e.followingId === 'u-priya');
   assert.equal(priyaEdges.length, 1);
 });
+
+test('First administrator bootstrap requires the setup token and can only be claimed once', async () => {
+  const { UserModel } = await import('../../src/models/User.js');
+  const setupToken = process.env.ADMIN_BOOTSTRAP_TOKEN;
+  const validRegistration = {
+    name: 'Initial Admin',
+    email: 'initial.admin@campus.edu',
+    publicId: '@initial_admin',
+    password: 'Password123!',
+    tenantId: 'north-campus',
+    setupToken,
+  };
+
+  const seededStatus = await request(app).get('/api/v1/auth/admin-bootstrap-status').expect(200);
+  assert.equal(seededStatus.body.data.available, false);
+  await request(app)
+    .post('/api/v1/auth/bootstrap-admin')
+    .send(validRegistration)
+    .expect(409);
+
+  await UserModel.deleteMany({ role: 'admin' });
+  const availableStatus = await request(app).get('/api/v1/auth/admin-bootstrap-status').expect(200);
+  assert.equal(availableStatus.body.data.available, true);
+
+  await request(app)
+    .post('/api/v1/auth/bootstrap-admin')
+    .send({ ...validRegistration, setupToken: 'invalid-first-admin-token-32-characters' })
+    .expect(401);
+
+  const concurrentRegistrations = await Promise.all([
+    request(app).post('/api/v1/auth/bootstrap-admin').send(validRegistration),
+    request(app)
+      .post('/api/v1/auth/bootstrap-admin')
+      .send({
+        ...validRegistration,
+        email: 'second.initial.admin@campus.edu',
+        publicId: '@second_initial_admin',
+      }),
+  ]);
+  const successfulRegistrations = concurrentRegistrations.filter((response) => response.status === 201);
+  assert.equal(successfulRegistrations.length, 1);
+  assert.equal(concurrentRegistrations.filter((response) => response.status === 409).length, 1);
+  const registration = successfulRegistrations[0];
+  assert.ok(registration.body.data.pendingUserId);
+  assert.match(registration.body.data.demoOtp, /^\d{6}$/);
+
+  const activated = await request(app)
+    .post('/api/v1/auth/verify-otp')
+    .send({
+      userId: registration.body.data.pendingUserId,
+      otp: registration.body.data.demoOtp,
+    })
+    .expect(200);
+  assert.equal(activated.body.data.user.role, 'admin');
+  assert.equal(activated.body.data.user.status, 'active');
+
+  const completedStatus = await request(app).get('/api/v1/auth/admin-bootstrap-status').expect(200);
+  assert.equal(completedStatus.body.data.available, false);
+  await request(app)
+    .post('/api/v1/auth/bootstrap-admin')
+    .send({ ...validRegistration, email: 'another.admin@campus.edu', publicId: '@another_admin' })
+    .expect(409);
+});

@@ -7,6 +7,19 @@ export const authController = {
     res.json({ success: true, data });
   }),
 
+  adminBootstrapStatus: asyncHandler(async (_req, res) => {
+    const data = await authService.getAdminBootstrapStatus();
+    res.json({ success: true, data });
+  }),
+
+  bootstrapAdmin: asyncHandler(async (req, res) => {
+    const data = await authService.bootstrapAdmin({
+      ...req.body,
+      requestId: req.requestId,
+    });
+    res.status(201).json({ success: true, data });
+  }),
+
   register: asyncHandler(async (req, res) => {
     const data = await authService.registerWithEmail({
       ...req.body,
