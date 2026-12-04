@@ -21,11 +21,7 @@ export const OrdersOtpView: React.FC = () => {
 
   const handleIssueSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const code = issueOrderCode || customerOrders[0]?.orderCode || '';
-    if (!code) {
-      setIssueFeedback('Select an order before submitting an issue.');
-      return;
-    }
+    const code = issueOrderCode || customerOrders[0]?.orderCode || '#RIT-1042';
     const res = submitSupportIssue(code, issueText);
     if (res.ok) {
       setIssueText('');

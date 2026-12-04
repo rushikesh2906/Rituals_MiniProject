@@ -3,7 +3,7 @@ import { useRituals } from '../../store/ritualsStore';
 import { formatCountdown, formatIstTime, formatPaise, splitIntegerPaise } from '../../utils/money';
 import { ResilientFoodImage } from '../ResilientFoodImage';
 
-export const HomeView: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) => {
+export const HomeView: React.FC = () => {
   const {
     nowMs,
     users,
@@ -88,7 +88,6 @@ export const HomeView: React.FC<{ readOnly?: boolean }> = ({ readOnly = false })
             <button
               type="button"
               onClick={() => setCustomerTab('groups')}
-              disabled={readOnly}
               className="shrink-0 inline-flex items-center justify-center px-4 py-3 rounded bg-light-secondary text-light-on-secondary text-sm font-semibold hover:bg-light-tertiary transition-colors whitespace-nowrap"
             >
               {activeTenantAd.ctaLabel}
@@ -107,7 +106,6 @@ export const HomeView: React.FC<{ readOnly?: boolean }> = ({ readOnly = false })
             <button
               type="button"
               onClick={() => setCustomerTab('groups')}
-              disabled={readOnly}
               className="shrink-0 px-4 py-3 rounded bg-light-secondary text-light-on-secondary text-sm font-semibold hover:bg-light-tertiary whitespace-nowrap"
             >
               Start group
@@ -275,7 +273,7 @@ export const HomeView: React.FC<{ readOnly?: boolean }> = ({ readOnly = false })
                             ? `Split share: ${formatPaise(splitPreview)} with ${splitCount}`
                             : 'Cash on delivery'}
                         </span>
-                        {firstProduct && !readOnly && (
+                        {firstProduct && (
                           <button
                             type="button"
                             onClick={() => handleQuickAdd(rest.id)}
@@ -392,7 +390,6 @@ export const HomeView: React.FC<{ readOnly?: boolean }> = ({ readOnly = false })
               <button
                 type="button"
                 onClick={() => setCustomerTab('groups')}
-                disabled={readOnly}
                 className="w-full py-2.5 px-4 rounded bg-light-secondary text-light-on-secondary text-sm font-semibold hover:bg-light-tertiary"
               >
                 Host a new group

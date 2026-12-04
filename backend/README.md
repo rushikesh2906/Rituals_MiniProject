@@ -23,13 +23,15 @@ cp .env.example .env
 
 Edit `.env` with your `MONGODB_URI`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `OTP_ENCRYPTION_KEY`, and SMTP credentials.
 
-## Development Pilot Data
+## Seeding Pilot Data
 ```bash
-# Development/test use only. This creates sample accounts and catalog data.
+# Optionally provide SEED_DEFAULT_PASSWORD in env; otherwise a random local password is generated and printed once
 npm run seed
 ```
-
-The seeder creates pilot users with the same password. Set `SEED_DEFAULT_PASSWORD` before the first run, or capture the randomly generated password printed by the command. Do not run this seeder against production data. See [ROLE_ACCESS.txt](./ROLE_ACCESS.txt) for the current admin credentials setup and registration limitations.
+Proposed web routes for role workspaces:
+- `/` — Student workspace & Email OTP login
+- `/restaurant-login` — Restaurant manager login (`POST /api/v1/auth/login-otp` + `/verify-otp`)
+- `/admin` — Administrator console (`POST /api/v1/auth/login-otp` + `/verify-otp`)
 
 Never commit `.env` or real passwords.
 

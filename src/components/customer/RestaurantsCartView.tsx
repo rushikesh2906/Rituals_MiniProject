@@ -310,7 +310,7 @@ export const RestaurantsCartView: React.FC = () => {
                 type="text"
                 value={cart.meetingPoint}
                 onChange={(e) => setCartMeetingPoint(e.target.value)}
-                placeholder="Delivery location"
+                placeholder="e.g., North Gate Hostel"
                 className="rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-1.5 text-sm text-light-on-surface focus:border-light-primary focus:outline-none"
               />
             </div>
