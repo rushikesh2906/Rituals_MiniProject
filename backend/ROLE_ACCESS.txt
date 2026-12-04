@@ -1,0 +1,62 @@
+RITUALS BACKEND ACCOUNT ACCESS
+==============================
+
+IMPORTANT
+---------
+There is no permanent/default production admin password. Do not put a real
+password, JWT secret, or other credential in this file or commit one to Git.
+The frontend currently has no connection to the backend authentication API;
+use the backend API directly until that integration is implemented.
+
+ADMIN ACCOUNT (DEVELOPMENT SEED ONLY)
+-------------------------------------
+The development seeder creates the admin account with this email:
+
+  ops@rituals.campus
+
+It does not use a fixed username/password pair:
+
+1. On an empty development database, set SEED_DEFAULT_PASSWORD to a strong
+   password before running `npm run seed`; use that value to sign in.
+2. If SEED_DEFAULT_PASSWORD is unset, the seeder generates a random password
+   and prints it once. Save it securely when the command runs.
+3. The seeder assigns the same password to all of its sample accounts.
+4. The seeder uses insert-only updates. Re-running it will not reset the
+   password of an account that already exists.
+
+Never run the pilot seeder on production data. It creates sample tenants,
+users, restaurants, products, ads, and a group order. For production, create
+an admin through a secure, operator-controlled provisioning process; the
+application currently has no admin self-registration endpoint.
+
+STUDENT REGISTRATION
+--------------------
+The backend supports student registration through:
+
+  POST /api/v1/auth/register
+
+First get an active campus `tenantId` from:
+
+  GET /api/v1/tenants
+
+Submit `name`, `email`, `publicId`, `password`, and `tenantId` as JSON.
+Registration always assigns the customer/student role; the caller cannot
+choose an elevated role. Then verify the email OTP using:
+
+  POST /api/v1/auth/verify-otp
+
+with the returned `pendingUserId` as `userId` and the six-digit `otp`.
+In production the OTP must be delivered through configured SMTP. Demo OTP
+responses are disabled in production.
+
+RESTAURANT MANAGER REGISTRATION
+-------------------------------
+There is currently no public restaurant-manager registration endpoint and no
+admin API endpoint for creating manager accounts. Student registration cannot
+be used to create a manager. The seed script creates one development-only
+manager (`manager@chaipoint.campus`) and shares the seed password described
+above; do not use that account for production.
+
+Production manager onboarding requires a secure admin provisioning workflow,
+which is not implemented yet. Do not manually promote an untrusted public
+registration to the manager role.

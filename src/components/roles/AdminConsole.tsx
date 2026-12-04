@@ -19,7 +19,6 @@ export const AdminConsole: React.FC = () => {
     setExtraChargePaise,
     updateAd,
     resolveSupportIssue,
-    resetDemoState,
   } = useRituals();
 
   const [chargeRupees, setChargeRupees] = useState(String(extraChargePaise / 100));
@@ -47,13 +46,6 @@ export const AdminConsole: React.FC = () => {
             Operations &amp; configuration
           </h1>
         </div>
-        <button
-          type="button"
-          onClick={resetDemoState}
-          className="px-3 py-1.5 rounded border border-light-outline-variant text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-low"
-        >
-          Reset pilot seed data
-        </button>
       </div>
 
       {adminTab === 'users' && (

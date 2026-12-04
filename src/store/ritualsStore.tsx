@@ -1,17 +1,4 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import {
-  createSeedAudit,
-  createSeedGroups,
-  createSeedIssues,
-  createSeedNotifications,
-  createSeedOrders,
-  SEED_ADS,
-  SEED_FOLLOWS,
-  SEED_PRODUCTS,
-  SEED_RESTAURANTS,
-  SEED_USERS,
-  TENANTS,
-} from '../data/seedData';
 import type {
   AdminTab,
   AppNotification,
@@ -94,13 +81,8 @@ interface RitualsContextValue {
   extraChargePaise: number;
   cart: CartState;
 
-  // Auth & Role Switching
-  loginDemoUser: (userId: string) => ActionResult;
-  registerWithEmail: (name: string, email: string, publicId: string, tenantId: string) => ActionResult<{ demoOtp: string; pendingUserId: string }>;
-  requestLoginOtp: (email: string) => ActionResult<{ demoOtp: string; userId: string }>;
-  verifyEmailOtp: (userId: string, otp: string) => ActionResult;
+  // Auth
   logout: () => void;
-  switchTenant: (tenantId: string) => ActionResult;
 
   // Profile & Social Graph
   lookupPublicProfile: (exactPublicId: string) => User | null;
@@ -147,10 +129,24 @@ interface RitualsContextValue {
   setExtraChargePaise: (paise: number) => ActionResult;
   updateAd: (adId: string, updates: Partial<Pick<CampusAd, 'kicker' | 'headline' | 'body' | 'ctaLabel' | 'active'>>) => ActionResult;
   resolveSupportIssue: (issueId: string) => ActionResult;
-  resetDemoState: () => void;
 }
 
 const RitualsContext = createContext<RitualsContextValue | null>(null);
+
+const EMPTY_USER: User = {
+  id: '',
+  publicId: '',
+  name: '',
+  initials: '',
+  email: '',
+  role: 'customer',
+  tenantId: '',
+  status: 'pending',
+  emailVerified: false,
+};
+
+const EMPTY_TENANT: Tenant = { id: '', name: '', shortName: '' };
+const TENANTS: Tenant[] = [];
 
 function computeGroupOrder(
   group: GroupOrder,
@@ -171,8 +167,8 @@ function computeGroupOrder(
     const extraChargeSharePaise = extraShares[idx] ?? 0;
     return {
       userId: p.userId,
-      publicId: user?.publicId ?? '@student',
-      name: user?.name ?? 'Student',
+      publicId: user?.publicId ?? '',
+      name: user?.name ?? '',
       items: p.items,
       itemsSubtotalPaise,
       deliverySharePaise,
@@ -209,62 +205,48 @@ function computeGroupOrder(
 
 export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  const [users, setUsers] = useState<User[]>(SEED_USERS);
-  const [follows, setFollows] = useState<FollowEdge[]>(SEED_FOLLOWS);
-  const [restaurants, setRestaurants] = useState<Restaurant[]>(SEED_RESTAURANTS);
-  const [products, setProducts] = useState<Product[]>(SEED_PRODUCTS);
-  const [groups, setGroups] = useState<GroupOrder[]>(() => createSeedGroups(Date.now()));
-  const [orders, setOrders] = useState<Order[]>(() => createSeedOrders(Date.now()));
-  const [notifications, setNotifications] = useState<AppNotification[]>(() => createSeedNotifications(Date.now()));
-  const [ads, setAds] = useState<CampusAd[]>(SEED_ADS);
-  const [issues, setIssues] = useState<SupportIssue[]>(() => createSeedIssues(Date.now()));
-  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>(() => createSeedAudit(Date.now()));
-  const [extraChargeByTenant, setExtraChargeByTenant] = useState<Record<string, number>>({
-    'north-campus': 0,
-    'south-eng': 500,
-  });
-  const [orderSeq, setOrderSeq] = useState<number>(1046);
-  const [pendingOtpStore, setPendingOtpStore] = useState<Record<string, { code: string; expiresAtMs: number; used: boolean }>>({});
+  const [users, setUsers] = useState<User[]>([]);
+  const [follows, setFollows] = useState<FollowEdge[]>([]);
+  const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [groups, setGroups] = useState<GroupOrder[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [ads, setAds] = useState<CampusAd[]>([]);
+  const [issues, setIssues] = useState<SupportIssue[]>([]);
+  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
+  const [extraChargeByTenant, setExtraChargeByTenant] = useState<Record<string, number>>({});
+  const [orderSeq, setOrderSeq] = useState<number>(1);
   const [processedIdempotencyKeys, setProcessedIdempotencyKeys] = useState<Record<string, Order>>({});
 
   const [session, setSession] = useState<AuthSession>({
-    authenticated: true,
-    userId: 'u-aarav',
-    tenantId: 'north-campus',
-    jwtExpiresAtMs: Date.now() + 2 * 60 * 60 * 1000,
+    authenticated: false,
+    userId: '',
+    tenantId: '',
+    jwtExpiresAtMs: 0,
   });
 
   const [customerTab, setCustomerTab] = useState<CustomerTab>('home');
   const [managerTab, setManagerTab] = useState<ManagerTab>('orders');
   const [workerTab, setWorkerTab] = useState<WorkerTab>('assigned');
   const [adminTab, setAdminTab] = useState<AdminTab>('users');
-  const [selectedRestaurantId, setSelectedRestaurantId] = useState<string>('rest-chai');
+  const [selectedRestaurantId, setSelectedRestaurantId] = useState<string>('');
 
   const [cart, setCart] = useState<CartState>({
-    restaurantId: 'rest-chai',
-    mode: 'group',
-    groupId: 'grp-chai-evening',
-    meetingPoint: 'North Gate Hostel',
-    items: [
-      {
-        productId: 'chai-combo',
-        name: 'Kulhad Masala Chai + 2 Samosas',
-        unitPricePaise: 6500,
-        qty: 1,
-      },
-    ],
-    lastValidatedPriceSnapshot: {
-      'chai-combo': 6500,
-    },
+    restaurantId: '',
+    mode: 'individual',
+    meetingPoint: '',
+    items: [],
+    lastValidatedPriceSnapshot: {},
   });
 
   const currentUser = useMemo(
-    () => users.find((u) => u.id === session.userId) ?? users[0],
+    () => users.find((u) => u.id === session.userId) ?? EMPTY_USER,
     [users, session.userId]
   );
 
   const activeTenant = useMemo(
-    () => TENANTS.find((t) => t.id === session.tenantId) ?? TENANTS[0],
+    () => TENANTS.find((t) => t.id === session.tenantId) ?? EMPTY_TENANT,
     [session.tenantId]
   );
 
@@ -388,163 +370,8 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [auditEvents, activeTenant.id]
   );
 
-  // Actions
-  const loginDemoUser = (userId: string): ActionResult => {
-    const target = users.find((u) => u.id === userId);
-    if (!target) return { ok: false, error: 'Account not found.' };
-    if (target.status === 'suspended') {
-      appendAudit(target, 'LOGIN_ATTEMPT', target.id, 'denied', 'Account suspended');
-      return { ok: false, error: 'Account is suspended by administrator.' };
-    }
-    setSession({
-      authenticated: true,
-      userId: target.id,
-      tenantId: target.tenantId,
-      jwtExpiresAtMs: Date.now() + 2 * 60 * 60 * 1000,
-    });
-    const firstTenantRest = restaurants.find((r) => r.tenantId === target.tenantId && r.active);
-    if (firstTenantRest) {
-      setSelectedRestaurantId(firstTenantRest.id);
-      setCart((prev) => ({
-        ...prev,
-        restaurantId: firstTenantRest.id,
-        items: [],
-        groupId: undefined,
-      }));
-    }
-    appendAudit(target, 'SESSION_AUTHENTICATED', target.id, 'success');
-    return { ok: true };
-  };
-
-  const registerWithEmail = (
-    name: string,
-    email: string,
-    publicIdRaw: string,
-    tenantId: string
-  ): ActionResult<{ demoOtp: string; pendingUserId: string }> => {
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanPublicId = publicIdRaw.trim().startsWith('@')
-      ? publicIdRaw.trim().toLowerCase()
-      : `@${publicIdRaw.trim().toLowerCase()}`;
-    if (!name.trim() || !cleanEmail.includes('@') || cleanPublicId.length < 3) {
-      return { ok: false, error: 'Provide full name, valid email, and public ID.' };
-    }
-    if (users.some((u) => u.email.toLowerCase() === cleanEmail)) {
-      return { ok: false, error: 'Email already registered.' };
-    }
-    if (users.some((u) => u.publicId.toLowerCase() === cleanPublicId)) {
-      return { ok: false, error: 'Public ID already claimed.' };
-    }
-    const initials = name
-      .trim()
-      .split(/\s+/)
-      .map((s) => s[0]?.toUpperCase() ?? '')
-      .slice(0, 2)
-      .join('');
-    const newUser: User = {
-      id: `u-${Date.now()}`,
-      publicId: cleanPublicId,
-      name: name.trim(),
-      initials: initials || 'ST',
-      email: cleanEmail,
-      role: 'customer',
-      tenantId,
-      status: 'pending',
-      emailVerified: false,
-    };
-    const otp = String(100000 + Math.floor(Math.random() * 900000));
-    setUsers((prev) => [...prev, newUser]);
-    setPendingOtpStore((prev) => ({
-      ...prev,
-      [newUser.id]: { code: otp, expiresAtMs: Date.now() + 5 * 60 * 1000, used: false },
-    }));
-    return { ok: true, data: { demoOtp: otp, pendingUserId: newUser.id } };
-  };
-
-  const requestLoginOtp = (email: string): ActionResult<{ demoOtp: string; userId: string }> => {
-    const target = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
-    if (!target) {
-      return { ok: false, error: 'No account found with that email.' };
-    }
-    if (target.status === 'suspended') {
-      appendAudit(target, 'OTP_REQUEST', target.id, 'denied', 'Account suspended');
-      return { ok: false, error: 'Account suspended by admin.' };
-    }
-    const otp = String(100000 + Math.floor(Math.random() * 900000));
-    setPendingOtpStore((prev) => ({
-      ...prev,
-      [target.id]: { code: otp, expiresAtMs: Date.now() + 5 * 60 * 1000, used: false },
-    }));
-    return { ok: true, data: { demoOtp: otp, userId: target.id } };
-  };
-
-  const verifyEmailOtp = (userId: string, otp: string): ActionResult => {
-    const record = pendingOtpStore[userId];
-    const target = users.find((u) => u.id === userId);
-    if (!target || !record) {
-      return { ok: false, error: 'No active OTP challenge. Request a new OTP.' };
-    }
-    if (record.used) {
-      appendAudit(target, 'EMAIL_OTP_REPLAY', target.id, 'failed', 'Replayed OTP rejected');
-      return { ok: false, error: 'OTP already used. Request a fresh code.' };
-    }
-    if (Date.now() > record.expiresAtMs) {
-      appendAudit(target, 'EMAIL_OTP_EXPIRED', target.id, 'failed', 'OTP expired');
-      return { ok: false, error: 'OTP expired. Request resend.' };
-    }
-    if (record.code !== otp.trim()) {
-      appendAudit(target, 'EMAIL_OTP_INVALID', target.id, 'failed', 'Incorrect OTP');
-      return { ok: false, error: 'Incorrect 6-digit OTP.' };
-    }
-
-    setPendingOtpStore((prev) => ({
-      ...prev,
-      [userId]: { ...record, used: true },
-    }));
-    setUsers((prev) =>
-      prev.map((u) => (u.id === userId ? { ...u, status: 'active', emailVerified: true } : u))
-    );
-    setSession({
-      authenticated: true,
-      userId: target.id,
-      tenantId: target.tenantId,
-      jwtExpiresAtMs: Date.now() + 2 * 60 * 60 * 1000,
-    });
-    appendAudit(target, 'EMAIL_OTP_VERIFIED', target.id, 'success');
-    return { ok: true };
-  };
-
   const logout = () => {
-    appendAudit(currentUser, 'SESSION_REVOKED', currentUser.id, 'success');
-    setSession((prev) => ({ ...prev, authenticated: false }));
-  };
-
-  const switchTenant = (tenantId: string): ActionResult => {
-    // Architecture 03: Tenant switch requires membership validation; in demo we switch to matching tenant customer
-    const member = users.find(
-      (u) => u.tenantId === tenantId && u.role === 'customer' && u.status === 'active'
-    );
-    if (!member) {
-      return { ok: false, error: 'No active membership in selected campus tenant.' };
-    }
-    setSession({
-      authenticated: true,
-      userId: member.id,
-      tenantId,
-      jwtExpiresAtMs: Date.now() + 2 * 60 * 60 * 1000,
-    });
-    const firstRest = restaurants.find((r) => r.tenantId === tenantId && r.active);
-    if (firstRest) {
-      setSelectedRestaurantId(firstRest.id);
-      setCart({
-        restaurantId: firstRest.id,
-        mode: 'individual',
-        meetingPoint: 'Main Campus Gate',
-        items: [],
-        lastValidatedPriceSnapshot: {},
-      });
-    }
-    return { ok: true };
+    setSession({ authenticated: false, userId: '', tenantId: '', jwtExpiresAtMs: 0 });
   };
 
   const lookupPublicProfile = (exactPublicId: string): User | null => {
@@ -594,7 +421,7 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         restaurantId,
         mode: 'individual',
         groupId: undefined,
-        meetingPoint: prev.meetingPoint || 'North Gate Hostel',
+        meetingPoint: prev.meetingPoint,
         items: [],
         lastValidatedPriceSnapshot: {},
       };
@@ -733,7 +560,7 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       type: 'individual',
       hostUserId: currentUser.id,
       restaurantId: restaurant.id,
-      meetingPoint: cart.meetingPoint.trim() || 'North Gate Hostel',
+      meetingPoint: cart.meetingPoint.trim(),
       deliveryFeePaise: restaurant.deliveryFeePaise,
       extraChargePaise,
       totalOrderPaise: totalDuePaise,
@@ -849,23 +676,25 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return { ok: false, error: 'Only followers of the group host can join.' };
     }
 
+    const menuProduct = tenantProducts.find(
+      (p) => p.restaurantId === target.restaurantId && p.active
+    );
     const itemsToAttach =
       cart.restaurantId === target.restaurantId && cart.items.length > 0
         ? cart.items
-        : [
-            {
-              productId:
-                tenantProducts.find((p) => p.restaurantId === target.restaurantId && p.active)?.id ??
-                'item-1',
-              name:
-                tenantProducts.find((p) => p.restaurantId === target.restaurantId && p.active)
-                  ?.name ?? 'Campus Combo',
-              unitPricePaise:
-                tenantProducts.find((p) => p.restaurantId === target.restaurantId && p.active)
-                  ?.pricePaise ?? 6500,
-              qty: 1,
-            },
-          ];
+        : menuProduct
+          ? [
+              {
+                productId: menuProduct.id,
+                name: menuProduct.name,
+                unitPricePaise: menuProduct.pricePaise,
+                qty: 1,
+              },
+            ]
+          : [];
+    if (itemsToAttach.length === 0) {
+      return { ok: false, error: 'Add an available menu item before joining this group.' };
+    }
 
     // FR-GRP-03: Idempotent participant entry (never duplicates participant)
     setGroups((prev) =>
@@ -922,36 +751,14 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const restaurant = restaurants.find((r) => r.id === group.restaurantId && r.active);
     if (!restaurant) return { ok: false, error: 'Restaurant inactive.' };
 
-    // Ensure every participant has at least 1 item or valid items
-    const nonEmptyGroup: GroupOrder = {
-      ...group,
-      participants: group.participants.map((p) =>
-        p.items.length > 0
-          ? p
-          : {
-              ...p,
-              items: [
-                {
-                  productId:
-                    tenantProducts.find((pr) => pr.restaurantId === restaurant.id && pr.active)?.id ??
-                    'default',
-                  name:
-                    tenantProducts.find((pr) => pr.restaurantId === restaurant.id && pr.active)
-                      ?.name ?? 'Campus Special',
-                  unitPricePaise:
-                    tenantProducts.find((pr) => pr.restaurantId === restaurant.id && pr.active)
-                      ?.pricePaise ?? 6500,
-                  qty: 1,
-                },
-              ],
-            }
-      ),
-    };
+    if (group.participants.some((participant) => participant.items.length === 0)) {
+      return { ok: false, error: 'Every group participant must add a menu item before confirmation.' };
+    }
 
     const nextNum = orderSeq;
     setOrderSeq((n) => n + 1);
     const frozenOrder = computeGroupOrder(
-      nonEmptyGroup,
+      group,
       restaurant,
       extraChargePaise,
       users,
@@ -960,7 +767,7 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     );
 
     setGroups((prev) =>
-      prev.map((g) => (g.id === groupId ? { ...nonEmptyGroup, status: 'confirmed' } : g))
+      prev.map((g) => (g.id === groupId ? { ...group, status: 'confirmed' } : g))
     );
     setOrders((prev) => [frozenOrder, ...prev]);
     appendAudit(currentUser, 'GROUP_ORDER_CONFIRMED', frozenOrder.orderCode, 'success');
@@ -1255,20 +1062,6 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return { ok: true };
   };
 
-  const resetDemoState = () => {
-    const now = Date.now();
-    setUsers(SEED_USERS);
-    setFollows(SEED_FOLLOWS);
-    setRestaurants(SEED_RESTAURANTS);
-    setProducts(SEED_PRODUCTS);
-    setGroups(createSeedGroups(now));
-    setOrders(createSeedOrders(now));
-    setNotifications(createSeedNotifications(now));
-    setAds(SEED_ADS);
-    setIssues(createSeedIssues(now));
-    setAuditEvents(createSeedAudit(now));
-  };
-
   const value: RitualsContextValue = {
     nowMs,
     tenants: TENANTS,
@@ -1308,12 +1101,7 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     tenantAuditEvents,
     extraChargePaise,
     cart,
-    loginDemoUser,
-    registerWithEmail,
-    requestLoginOtp,
-    verifyEmailOtp,
     logout,
-    switchTenant,
     lookupPublicProfile,
     toggleFollow,
     setCartRestaurant,
@@ -1342,7 +1130,6 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setExtraChargePaise,
     updateAd,
     resolveSupportIssue,
-    resetDemoState,
   };
 
   return <RitualsContext.Provider value={value}>{children}</RitualsContext.Provider>;

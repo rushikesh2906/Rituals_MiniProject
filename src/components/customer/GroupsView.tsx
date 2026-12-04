@@ -23,8 +23,8 @@ export const GroupsView: React.FC = () => {
   } = useRituals();
 
   const activeRestaurants = tenantRestaurants.filter((r) => r.active);
-  const [restaurantId, setRestaurantId] = useState(activeRestaurants[0]?.id ?? 'rest-chai');
-  const [meetingPoint, setMeetingPoint] = useState('Main Quad Bench');
+  const [restaurantId, setRestaurantId] = useState(activeRestaurants[0]?.id ?? '');
+  const [meetingPoint, setMeetingPoint] = useState('');
   const [deadlineMins, setDeadlineMins] = useState(30);
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
 
@@ -65,7 +65,7 @@ export const GroupsView: React.FC = () => {
               const host = users.find((u) => u.id === group.hostUserId);
               const isHost = group.hostUserId === currentUser.id;
               const isJoined = group.participants.some((p) => p.userId === currentUser.id);
-              const feePaise = rest?.deliveryFeePaise ?? 4000;
+              const feePaise = rest?.deliveryFeePaise ?? 0;
               const shares = splitIntegerPaise(feePaise, Math.max(1, group.participants.length));
               const expired = group.status !== 'open' || nowMs >= group.deadlineUtcMs;
 
@@ -168,7 +168,8 @@ export const GroupsView: React.FC = () => {
                     <span className="text-xs text-light-on-surface-variant">
                       Joined:{' '}
                       {group.participants
-                        .map((p) => users.find((u) => u.id === p.userId)?.publicId ?? '@student')
+                        .map((p) => users.find((u) => u.id === p.userId)?.publicId ?? '')
+                        .filter(Boolean)
                         .join(', ')}
                     </span>
 
@@ -249,7 +250,7 @@ export const GroupsView: React.FC = () => {
               required
               value={meetingPoint}
               onChange={(e) => setMeetingPoint(e.target.value)}
-              placeholder="e.g., North Gate Hostel, Library Steps"
+              placeholder="e.g., campus delivery point"
               className="rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-sm text-light-on-surface focus:border-light-primary focus:outline-none"
             />
           </div>
