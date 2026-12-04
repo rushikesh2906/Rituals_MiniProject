@@ -1,0 +1,51 @@
+# Rituals Backend API
+
+Express.js + MongoDB modular monolith backend for **Rituals** (college-focused follower group shopping).
+
+## Tech Stack
+- Node.js (ESM) + Express.js
+- MongoDB + Mongoose (logical multi-tenant isolation via `tenantId`)
+- Socket.IO (real-time invitations & order status updates)
+- Nodemailer (SMTP Email OTP with durable outbox)
+- Multer (tenant-scoped local disk image uploads)
+- `bcryptjs`, `jsonwebtoken`, `zod`, `helmet`, `cors`, `express-rate-limit`
+
+## Requirements
+- Node.js 20+
+- MongoDB 6+ (replica set recommended when `MONGODB_TRANSACTIONS=true`)
+
+## Installation & Setup
+```bash
+cd backend
+npm install
+cp .env.example .env
+```
+
+Edit `.env` with your `MONGODB_URI`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `OTP_ENCRYPTION_KEY`, and SMTP credentials.
+
+## Seeding Pilot Data
+```bash
+# Optionally provide SEED_DEFAULT_PASSWORD in env; otherwise a random local password is generated and printed once
+npm run seed
+```
+Proposed web routes for role workspaces:
+- `/` — Student workspace & Email OTP login
+- `/restaurant-login` — Restaurant manager login (`POST /api/v1/auth/login-otp` + `/verify-otp`)
+- `/admin` — Administrator console (`POST /api/v1/auth/login-otp` + `/verify-otp`)
+
+Never commit `.env` or real passwords.
+
+## Running Locally
+```bash
+npm run dev     # watch mode
+npm start       # production mode
+```
+
+## Testing
+```bash
+npm test
+```
+Tests run against an in-memory MongoDB instance (`mongodb-memory-server`) and cover unit logic, authentication/OTP, RBAC, tenant isolation, group deadlines, integer-paise fee splitting, idempotency, delivery OTP lockout, and cash tracking.
+
+## Documentation
+Full architecture, API contract, database schema, security policy, and decisions live in [../docs/](file:///c:/Users/Student/Desktop/frontEnd/docs/CONTEXT.md).

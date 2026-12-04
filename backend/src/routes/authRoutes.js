@@ -1,0 +1,27 @@
+import { Router } from 'express';
+import { authController } from '../controllers/authController.js';
+import { authenticate } from '../middlewares/auth.js';
+import { authOtpRateLimiter } from '../middlewares/rateLimiters.js';
+import { validate } from '../middlewares/validate.js';
+import {
+  loginOtpSchema,
+  logoutSchema,
+  refreshSchema,
+  registerSchema,
+  resendOtpSchema,
+  switchTenantSchema,
+  verifyOtpSchema,
+} from '../validators/authValidators.js';
+
+const router = Router();
+
+router.post('/register', authOtpRateLimiter, validate(registerSchema), authController.register);
+router.post('/login-otp', authOtpRateLimiter, validate(loginOtpSchema), authController.loginOtp);
+router.post('/resend-otp', authOtpRateLimiter, validate(resendOtpSchema), authController.resendOtp);
+router.post('/verify-otp', authOtpRateLimiter, validate(verifyOtpSchema), authController.verifyOtp);
+router.post('/refresh', validate(refreshSchema), authController.refresh);
+router.post('/logout', authenticate, validate(logoutSchema), authController.logout);
+router.get('/me', authenticate, authController.me);
+router.post('/switch-tenant', authenticate, validate(switchTenantSchema), authController.switchTenant);
+
+export default router;
