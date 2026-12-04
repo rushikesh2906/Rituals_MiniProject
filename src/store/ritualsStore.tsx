@@ -11,7 +11,6 @@ import type {
   GroupOrder,
   ManagerTab,
   Order,
-  OrderParticipantSnapshot,
   Product,
   Restaurant,
   SupportIssue,
@@ -20,8 +19,13 @@ import type {
   UserRole,
   WorkerTab,
 } from '../types/rituals';
-import { apiRequest, clearAuthTokens, getAccessToken, saveAuthTokens } from '../utils/api';
-import { generateRequestId, splitIntegerPaise } from '../utils/money';
+import {
+  apiRequest,
+  clearAuthTokens,
+  getAccessToken,
+  getRefreshToken,
+  saveAuthTokens,
+} from '../utils/api';
 
 interface ActionResult<T = void> {
   ok: boolean;
@@ -48,6 +52,7 @@ interface RitualsContextValue {
   setSelectedTenantId: (tenantId: string) => void;
   catalogLoading: boolean;
   catalogError: string;
+  dataLoadError: string;
   adminUsersLoading: boolean;
   adminUsersError: string;
   retryLoadAdminUsers: () => void;
@@ -99,11 +104,11 @@ interface RitualsContextValue {
   requestLoginOtp: (email: string, password: string) => Promise<ActionResult<{ demoOtp?: string; userId: string }>>;
   resendEmailOtp: (email: string) => Promise<ActionResult<{ demoOtp?: string; userId: string }>>;
   verifyEmailOtp: (userId: string, otp: string) => Promise<ActionResult<{ pendingApproval?: boolean }>>;
-  logout: () => void;
+  logout: () => Promise<void>;
 
   // Profile & Social Graph
-  lookupPublicProfile: (exactPublicId: string) => User | null;
-  toggleFollow: (targetUserId: string) => ActionResult;
+  lookupPublicProfile: (exactPublicId: string) => Promise<ActionResult<User | null>>;
+  toggleFollow: (targetUserId: string) => Promise<ActionResult>;
 
   // Cart & Checkout
   setCartRestaurant: (restaurantId: string) => void;
@@ -117,36 +122,36 @@ interface RitualsContextValue {
     unavailableItems: string[];
   };
   acceptPriceChanges: () => void;
-  checkoutCart: (idempotencyKey: string) => ActionResult<Order>;
+  checkoutCart: (idempotencyKey: string) => Promise<ActionResult<Order>>;
 
   // Groups
-  createGroup: (restaurantId: string, meetingPoint: string, deadlineMins: number) => ActionResult<GroupOrder>;
+  createGroup: (restaurantId: string, meetingPoint: string, deadlineMins: number) => Promise<ActionResult<GroupOrder>>;
   joinGroupWithCart: (groupId: string) => ActionResult;
-  resolveHostAloneGroup: (groupId: string, action: 'convert_solo' | 'cancel') => ActionResult;
-  confirmReadyGroup: (groupId: string) => ActionResult<Order>;
+  resolveHostAloneGroup: (groupId: string, action: 'convert_solo' | 'cancel') => Promise<ActionResult<Order>>;
+  confirmReadyGroup: (groupId: string) => Promise<ActionResult<Order>>;
 
   // Orders & Support
-  markNotificationsRead: () => void;
-  submitSupportIssue: (orderCode: string, description: string) => ActionResult;
+  markNotificationsRead: () => Promise<ActionResult>;
+  submitSupportIssue: (orderCode: string, description: string) => Promise<ActionResult<SupportIssue>>;
 
   // Manager Actions
-  createProduct: (restaurantId: string, name: string, description: string, pricePaise: number) => ActionResult;
-  updateProduct: (productId: string, updates: Partial<Pick<Product, 'name' | 'description' | 'pricePaise' | 'active'>>) => ActionResult;
-  markOrderPacked: (orderId: string) => ActionResult;
+  createProduct: (restaurantId: string, name: string, description: string, pricePaise: number) => Promise<ActionResult<Product>>;
+  updateProduct: (productId: string, updates: Partial<Pick<Product, 'name' | 'description' | 'pricePaise' | 'active'>>) => Promise<ActionResult<Product>>;
+  markOrderPacked: (orderId: string) => Promise<ActionResult<Order>>;
 
   // Worker Actions
-  markOrderComing: (orderId: string) => ActionResult;
-  verifyDeliveryOtp: (orderId: string, enteredOtp: string) => ActionResult;
-  recordCashCollection: (orderId: string, status: 'recorded' | 'disputed', amountPaise: number) => ActionResult;
+  markOrderComing: (orderId: string) => Promise<ActionResult<Order>>;
+  verifyDeliveryOtp: (orderId: string, enteredOtp: string) => Promise<ActionResult<Order>>;
+  recordCashCollection: (orderId: string, status: 'recorded' | 'disputed', amountPaise: number) => Promise<ActionResult<Order>>;
 
   // Admin Actions
-  toggleUserStatus: (userId: string) => ActionResult;
+  toggleUserStatus: (userId: string) => Promise<ActionResult<User>>;
   approveWorker: (userId: string) => Promise<ActionResult<User>>;
-  toggleRestaurantActive: (restaurantId: string) => ActionResult;
-  retryWorkerAssignment: (orderId: string) => ActionResult;
-  setExtraChargePaise: (paise: number) => ActionResult;
-  updateAd: (adId: string, updates: Partial<Pick<CampusAd, 'kicker' | 'headline' | 'body' | 'ctaLabel' | 'active'>>) => ActionResult;
-  resolveSupportIssue: (issueId: string) => ActionResult;
+  toggleRestaurantActive: (restaurantId: string) => Promise<ActionResult<Restaurant>>;
+  retryWorkerAssignment: (orderId: string) => Promise<ActionResult<Order>>;
+  setExtraChargePaise: (paise: number) => Promise<ActionResult<number>>;
+  updateAd: (adId: string, updates: Partial<Pick<CampusAd, 'kicker' | 'headline' | 'body' | 'ctaLabel' | 'active'>>) => Promise<ActionResult<CampusAd>>;
+  resolveSupportIssue: (issueId: string) => Promise<ActionResult<SupportIssue>>;
 }
 
 const RitualsContext = createContext<RitualsContextValue | null>(null);
@@ -169,61 +174,6 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'The request failed unexpectedly.';
 }
 
-function computeGroupOrder(
-  group: GroupOrder,
-  restaurant: Restaurant,
-  extraChargePaise: number,
-  users: User[],
-  orderNumber: number,
-  nowMs: number
-): Order {
-  const count = group.participants.length;
-  const feeShares = splitIntegerPaise(restaurant.deliveryFeePaise, count);
-  const extraShares = splitIntegerPaise(extraChargePaise, count);
-
-  const participantSnapshots: OrderParticipantSnapshot[] = group.participants.map((p, idx) => {
-    const user = users.find((u) => u.id === p.userId);
-    const itemsSubtotalPaise = p.items.reduce((sum, item) => sum + item.unitPricePaise * item.qty, 0);
-    const deliverySharePaise = feeShares[idx] ?? 0;
-    const extraChargeSharePaise = extraShares[idx] ?? 0;
-    return {
-      userId: p.userId,
-      publicId: user?.publicId ?? '@student',
-      name: user?.name ?? 'Student',
-      items: p.items,
-      itemsSubtotalPaise,
-      deliverySharePaise,
-      extraChargeSharePaise,
-      totalDuePaise: itemsSubtotalPaise + deliverySharePaise + extraChargeSharePaise,
-    };
-  });
-
-  const totalOrderPaise = participantSnapshots.reduce((s, p) => s + p.totalDuePaise, 0);
-  const otp = String(1000 + Math.floor(Math.random() * 9000));
-
-  return {
-    id: `ord-${orderNumber}`,
-    orderCode: `#RIT-${orderNumber}`,
-    tenantId: group.tenantId,
-    type: count > 1 ? 'group' : 'individual',
-    groupId: group.id,
-    hostUserId: group.hostUserId,
-    restaurantId: group.restaurantId,
-    meetingPoint: group.meetingPoint,
-    deliveryFeePaise: restaurant.deliveryFeePaise,
-    extraChargePaise,
-    totalOrderPaise,
-    fulfillmentStatus: 'confirmed',
-    deliveryOtp: otp,
-    otpAttempts: 0,
-    otpLocked: false,
-    cashStatus: 'due',
-    cashCollectedPaise: 0,
-    createdAtMs: nowMs,
-    participants: participantSnapshots,
-  };
-}
-
 export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [tenants, setTenants] = useState<Tenant[]>([]);
@@ -232,6 +182,7 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [tenantLoadError, setTenantLoadError] = useState('');
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState('');
+  const [dataLoadError, setDataLoadError] = useState('');
   const [adminUsersLoading, setAdminUsersLoading] = useState(false);
   const [adminUsersError, setAdminUsersError] = useState('');
   const [users, setUsers] = useState<User[]>([]);
@@ -245,8 +196,7 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [issues, setIssues] = useState<SupportIssue[]>([]);
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
   const [extraChargeByTenant, setExtraChargeByTenant] = useState<Record<string, number>>({});
-  const [orderSeq, setOrderSeq] = useState<number>(1);
-  const [processedIdempotencyKeys, setProcessedIdempotencyKeys] = useState<Record<string, Order>>({});
+  const [cartOwnerId, setCartOwnerId] = useState('');
 
   const [session, setSession] = useState<AuthSession>({
     authenticated: false,
@@ -373,10 +323,16 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
           activeAd?: CampusAd | null;
         }>(path, { authenticated: session.authenticated });
         if (!active) return;
-        setRestaurants(data.restaurants);
-        setProducts(data.products);
+        if (currentUser.role !== 'admin') {
+          setRestaurants(data.restaurants);
+        }
+        if (currentUser.role === 'customer' || currentUser.role === 'worker') {
+          setProducts(data.products);
+        }
         if (session.authenticated) {
-          setAds(data.activeAd ? [data.activeAd] : []);
+          if (currentUser.role !== 'admin') {
+            setAds(data.activeAd ? [data.activeAd] : []);
+          }
           const extraChargePaise = data.extraChargePaise;
           if (typeof extraChargePaise === 'number') {
             setExtraChargeByTenant((previous) => ({
@@ -391,10 +347,7 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
           if (session.authenticated) {
             setCart((previous) => ({
               ...previous,
-              restaurantId: firstRestaurant.id,
-              items: [],
-              groupId: undefined,
-              lastValidatedPriceSnapshot: {},
+              restaurantId: previous.restaurantId || firstRestaurant.id,
             }));
           }
         } else {
@@ -411,7 +364,62 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return () => {
       active = false;
     };
-  }, [activeTenant.id, session.authenticated, session.userId, session.tenantId, tenantsLoading]);
+  }, [activeTenant.id, currentUser.role, session.authenticated, session.userId, session.tenantId, tenantsLoading]);
+
+  useEffect(() => {
+    if (!session.authenticated || currentUser.role !== 'customer') {
+      setCartOwnerId('');
+      return;
+    }
+
+    let active = true;
+    setCartOwnerId('');
+    void apiRequest<CartState>('/cart', { authenticated: true })
+      .then((savedCart) => {
+        if (!active) return;
+        setCart({
+          restaurantId: savedCart.restaurantId,
+          mode: savedCart.mode,
+          groupId: savedCart.groupId,
+          meetingPoint: savedCart.meetingPoint,
+          items: savedCart.items,
+          lastValidatedPriceSnapshot: savedCart.lastValidatedPriceSnapshot,
+        });
+        setCartOwnerId(session.userId);
+      })
+      .catch((error: unknown) => {
+        if (active) setDataLoadError(getErrorMessage(error));
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [currentUser.role, session.authenticated, session.userId]);
+
+  useEffect(() => {
+    if (
+      !session.authenticated ||
+      currentUser.role !== 'customer' ||
+      cartOwnerId !== session.userId
+    ) {
+      return;
+    }
+
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void apiRequest<CartState>('/cart', {
+        method: 'PUT',
+        body: cart,
+        authenticated: true,
+      }).catch((error: unknown) => {
+        if (active) setDataLoadError(getErrorMessage(error));
+      });
+    }, 250);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [cart, cartOwnerId, currentUser.role, session.authenticated, session.userId]);
 
   useEffect(() => {
     if (session.authenticated && currentUser.role === 'admin') {
@@ -419,51 +427,97 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, [session.authenticated, session.userId, currentUser.role, loadAdminUsers]);
 
+  useEffect(() => {
+    if (!session.authenticated || !currentUser.id) return;
+    let active = true;
+    setDataLoadError('');
+
+    const tasks: Promise<void>[] = [
+      apiRequest<AppNotification[]>('/notifications', { authenticated: true }).then((data) => {
+        if (active) setNotifications(data);
+      }),
+    ];
+
+    if (currentUser.role === 'customer') {
+      tasks.push(
+        apiRequest<{ following: Array<Pick<User, 'id' | 'publicId' | 'name' | 'initials' | 'tenantId'>>; edges: FollowEdge[] }>(
+          '/follows',
+          { authenticated: true }
+        ).then(({ following, edges }) => {
+          if (!active) return;
+          setFollows(edges);
+          const profiles: User[] = following.map((profile) => ({
+            ...profile,
+            email: '',
+            role: 'customer',
+            status: 'active',
+            emailVerified: true,
+          }));
+          setUsers([currentUser, ...profiles.filter((profile) => profile.id !== currentUser.id)]);
+        }),
+        apiRequest<GroupOrder[]>('/groups', { authenticated: true }).then((data) => {
+          if (active) setGroups(data);
+        }),
+        apiRequest<Order[]>('/orders', { authenticated: true }).then((data) => {
+          if (active) setOrders(data);
+        })
+      );
+    } else if (currentUser.role === 'manager') {
+      tasks.push(
+        apiRequest<Product[]>('/manager/products', { authenticated: true }).then((data) => {
+          if (active) setProducts(data);
+        }),
+        apiRequest<Order[]>('/manager/orders', { authenticated: true }).then((data) => {
+          if (active) setOrders(data);
+        })
+      );
+    } else if (currentUser.role === 'worker') {
+      tasks.push(
+        apiRequest<Order[]>('/worker/orders', { authenticated: true }).then((data) => {
+          if (active) setOrders(data);
+        })
+      );
+    } else if (currentUser.role === 'admin') {
+      tasks.push(
+        apiRequest<{
+          users: User[];
+          restaurants: Restaurant[];
+          pendingOrders: Order[];
+          extraChargePaise: number;
+          ads: CampusAd[];
+          issues: SupportIssue[];
+          auditEvents: AuditEvent[];
+        }>('/admin/overview', { authenticated: true }).then((data) => {
+          if (!active) return;
+          setUsers(data.users);
+          setRestaurants(data.restaurants);
+          setOrders(data.pendingOrders);
+          setExtraChargeByTenant((previous) => ({
+            ...previous,
+            [currentUser.tenantId]: data.extraChargePaise,
+          }));
+          setAds(data.ads);
+          setIssues(data.issues);
+          setAuditEvents(data.auditEvents);
+        })
+      );
+    }
+
+    void Promise.all(tasks).catch((error: unknown) => {
+      if (active) setDataLoadError(getErrorMessage(error));
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [currentUser.id, currentUser.role, currentUser.tenantId, session.authenticated, session.userId]);
+
   const extraChargePaise = extraChargeByTenant[activeTenant.id] ?? 0;
 
-  const appendAudit = (
-    actor: User,
-    action: string,
-    entityId: string,
-    outcome: 'success' | 'denied' | 'failed',
-    reason?: string
-  ) => {
-    const evt: AuditEvent = {
-      id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      tenantId: actor.tenantId,
-      actorId: actor.id,
-      actorPublicId: actor.publicId,
-      role: actor.role,
-      action,
-      entityId,
-      timestampMs: Date.now(),
-      requestId: generateRequestId(),
-      outcome,
-      reason,
-    };
-    setAuditEvents((prev) => [evt, ...prev]);
-  };
-
-  // Live 1s clock + automatic deadline closure worker (FR-GRP-04)
+  // The backend worker persists deadline transitions; the client only advances the clock.
   useEffect(() => {
     const timer = window.setInterval(() => {
-      const tick = Date.now();
-      setNowMs(tick);
-      setGroups((prevGroups) => {
-        let changed = false;
-        const next = prevGroups.map((g) => {
-          if (g.status === 'open' && tick >= g.deadlineUtcMs) {
-            changed = true;
-            // Edge Case (PRD Section 10): Host alone at closure -> Do not silently convert; request confirmation
-            if (g.participants.length <= 1) {
-              return { ...g, status: 'closed_awaiting_host' as const };
-            }
-            return { ...g, status: 'closed_awaiting_host' as const };
-          }
-          return g;
-        });
-        return changed ? next : prevGroups;
-      });
+      setNowMs(Date.now());
     }, 1000);
     return () => window.clearInterval(timer);
   }, []);
@@ -497,8 +551,12 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         (g.hostUserId === currentUser.id ||
           followingIds.has(g.hostUserId) ||
           g.participants.some((p) => p.userId === currentUser.id))
+    ).map((group) =>
+      group.status === 'open' && nowMs >= group.deadlineUtcMs
+        ? { ...group, status: 'closed_awaiting_host' as const }
+        : group
     );
-  }, [groups, tenantFollows, currentUser.id, activeTenant.id]);
+  }, [groups, tenantFollows, currentUser.id, activeTenant.id, nowMs]);
 
   const customerOrders = useMemo(
     () =>
@@ -686,34 +744,70 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
-  const logout = () => {
-    clearAuthTokens();
-    setUsers([]);
-    setRestaurants([]);
-    setProducts([]);
-    setCart({
-      restaurantId: '',
-      mode: 'individual',
-      meetingPoint: '',
-      items: [],
-      lastValidatedPriceSnapshot: {},
-    });
-    setSession({ authenticated: false, userId: '', tenantId: '', jwtExpiresAtMs: 0 });
+  const logout = async () => {
+    try {
+      if (getAccessToken()) {
+        await apiRequest('/auth/logout', {
+          method: 'POST',
+          body: { refreshToken: getRefreshToken() ?? undefined },
+          authenticated: true,
+        });
+      }
+    } catch (error) {
+      setTenantLoadError(`Could not revoke the server session: ${getErrorMessage(error)}`);
+    } finally {
+      clearAuthTokens();
+      setUsers([]);
+      setFollows([]);
+      setRestaurants([]);
+      setProducts([]);
+      setGroups([]);
+      setOrders([]);
+      setNotifications([]);
+      setAds([]);
+      setIssues([]);
+      setAuditEvents([]);
+      setExtraChargeByTenant({});
+      setCartOwnerId('');
+      setDataLoadError('');
+      setCart({
+        restaurantId: '',
+        mode: 'individual',
+        meetingPoint: '',
+        items: [],
+        lastValidatedPriceSnapshot: {},
+      });
+      setSession({ authenticated: false, userId: '', tenantId: '', jwtExpiresAtMs: 0 });
+    }
   };
 
-  const lookupPublicProfile = (exactPublicId: string): User | null => {
-    const q = exactPublicId.trim().toLowerCase();
-    if (!q) return null;
-    const normalized = q.startsWith('@') ? q : `@${q}`;
-    // FR-USER-01 + Architecture 04: Exact ID within tenant, never returns private email
-    return (
-      tenantUsers.find(
-        (u) => u.publicId.toLowerCase() === normalized && u.role === 'customer' && u.status === 'active'
-      ) ?? null
-    );
+  const lookupPublicProfile = async (
+    exactPublicId: string
+  ): Promise<ActionResult<User | null>> => {
+    const publicId = exactPublicId.trim();
+    if (!publicId) return { ok: true, data: null };
+    try {
+      const profile = await apiRequest<
+        Pick<User, 'id' | 'publicId' | 'name' | 'initials' | 'tenantId'> | null
+      >(`/users/lookup?publicId=${encodeURIComponent(publicId)}`, { authenticated: true });
+      if (!profile) return { ok: true, data: null };
+      const user: User = {
+        ...profile,
+        email: '',
+        role: 'customer',
+        status: 'active',
+        emailVerified: true,
+      };
+      setUsers((previous) =>
+        previous.some((item) => item.id === user.id) ? previous : [...previous, user]
+      );
+      return { ok: true, data: user };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
+    }
   };
 
-  const toggleFollow = (targetUserId: string): ActionResult => {
+  const toggleFollow = async (targetUserId: string): Promise<ActionResult> => {
     if (targetUserId === currentUser.id) {
       return { ok: false, error: 'Self-follow is not allowed.' };
     }
@@ -724,20 +818,25 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const existing = tenantFollows.find(
       (f) => f.followerId === currentUser.id && f.followingId === targetUserId
     );
-    if (existing) {
-      setFollows((prev) => prev.filter((f) => f.id !== existing.id));
-    } else {
-      setFollows((prev) => [
-        ...prev,
-        {
-          id: `f-${Date.now()}`,
-          tenantId: activeTenant.id,
-          followerId: currentUser.id,
-          followingId: targetUserId,
-        },
-      ]);
+    try {
+      if (existing) {
+        await apiRequest(`/follows/${encodeURIComponent(targetUserId)}`, {
+          method: 'DELETE',
+          authenticated: true,
+        });
+        setFollows((previous) => previous.filter((edge) => edge.id !== existing.id));
+      } else {
+        const edge = await apiRequest<FollowEdge>('/follows', {
+          method: 'POST',
+          body: { targetUserId },
+          authenticated: true,
+        });
+        setFollows((previous) => [...previous, edge]);
+      }
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
     }
-    return { ok: true };
   };
 
   const setCartRestaurant = (restaurantId: string) => {
@@ -847,10 +946,7 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
-  const checkoutCart = (idempotencyKey: string): ActionResult<Order> => {
-    if (processedIdempotencyKeys[idempotencyKey]) {
-      return { ok: true, data: processedIdempotencyKeys[idempotencyKey] };
-    }
+  const checkoutCart = async (idempotencyKey: string): Promise<ActionResult<Order>> => {
     if (cart.items.length === 0) {
       return { ok: false, error: 'Cannot checkout with an empty cart.' };
     }
@@ -865,65 +961,55 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       };
     }
 
-    const restaurant = restaurants.find((r) => r.id === cart.restaurantId && r.active);
-    if (!restaurant) {
+    if (!restaurants.some((r) => r.id === cart.restaurantId && r.active)) {
       return { ok: false, error: 'Selected restaurant is currently inactive.' };
     }
 
-    if (cart.mode === 'group' && cart.groupId) {
-      const res = joinGroupWithCart(cart.groupId);
-      if (!res.ok) return { ok: false, error: res.error };
-      return { ok: true };
-    }
+    try {
+      const items = cart.items.map((item) => ({
+        productId: item.productId,
+        name: item.name,
+        qty: item.qty,
+        expectedPricePaise: item.unitPricePaise,
+      }));
 
-    const nextNum = orderSeq;
-    setOrderSeq((n) => n + 1);
-    const itemsSubtotal = cart.items.reduce((s, i) => s + i.unitPricePaise * i.qty, 0);
-    const totalDuePaise = itemsSubtotal + restaurant.deliveryFeePaise + extraChargePaise;
-    const newOrder: Order = {
-      id: `ord-${nextNum}`,
-      orderCode: `#RIT-${nextNum}`,
-      tenantId: activeTenant.id,
-      type: 'individual',
-      hostUserId: currentUser.id,
-      restaurantId: restaurant.id,
-      meetingPoint: cart.meetingPoint.trim() || 'North Gate Hostel',
-      deliveryFeePaise: restaurant.deliveryFeePaise,
-      extraChargePaise,
-      totalOrderPaise: totalDuePaise,
-      fulfillmentStatus: 'confirmed',
-      deliveryOtp: String(1000 + Math.floor(Math.random() * 9000)),
-      otpAttempts: 0,
-      otpLocked: false,
-      cashStatus: 'due',
-      cashCollectedPaise: 0,
-      createdAtMs: Date.now(),
-      participants: [
-        {
-          userId: currentUser.id,
-          publicId: currentUser.publicId,
-          name: currentUser.name,
-          items: cart.items,
-          itemsSubtotalPaise: itemsSubtotal,
-          deliverySharePaise: restaurant.deliveryFeePaise,
-          extraChargeSharePaise: extraChargePaise,
-          totalDuePaise,
+      if (cart.mode === 'group') {
+        if (!cart.groupId) return { ok: false, error: 'Select a group before joining it.' };
+        const group = await apiRequest<GroupOrder>(
+          `/groups/${encodeURIComponent(cart.groupId)}/join`,
+          { method: 'POST', body: { items }, authenticated: true }
+        );
+        setGroups((previous) => [
+          group,
+          ...previous.filter((item) => item.id !== group.id),
+        ]);
+        setCart((previous) => ({ ...previous, items: [] }));
+        return { ok: true };
+      }
+
+      const order = await apiRequest<Order>('/orders/individual', {
+        method: 'POST',
+        body: {
+          restaurantId: cart.restaurantId,
+          meetingPoint: cart.meetingPoint.trim() || 'North Gate Hostel',
+          items,
+          idempotencyKey,
         },
-      ],
-    };
-
-    setOrders((prev) => [newOrder, ...prev]);
-    setProcessedIdempotencyKeys((prev) => ({ ...prev, [idempotencyKey]: newOrder }));
-    setCart((prev) => ({ ...prev, items: [] }));
-    appendAudit(currentUser, 'INDIVIDUAL_ORDER_CONFIRMED', newOrder.orderCode, 'success');
-    return { ok: true, data: newOrder };
+        authenticated: true,
+      });
+      setOrders((previous) => [order, ...previous.filter((item) => item.id !== order.id)]);
+      setCart((previous) => ({ ...previous, items: [] }));
+      return { ok: true, data: order };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
+    }
   };
 
-  const createGroup = (
+  const createGroup = async (
     restaurantId: string,
     meetingPoint: string,
     deadlineMins: number
-  ): ActionResult<GroupOrder> => {
+  ): Promise<ActionResult<GroupOrder>> => {
     const cleanPoint = meetingPoint.trim();
     if (!cleanPoint) {
       return { ok: false, error: 'Campus meeting point is required.' };
@@ -936,52 +1022,29 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return { ok: false, error: 'Restaurant not available in your campus tenant.' };
     }
 
-    const now = Date.now();
-    const newGroup: GroupOrder = {
-      id: `grp-${now}`,
-      tenantId: activeTenant.id,
-      hostUserId: currentUser.id,
-      restaurantId: restaurant.id,
-      title: `${restaurant.name.split(' ')[0]} Run — ${cleanPoint}`,
-      meetingPoint: cleanPoint,
-      deadlineUtcMs: now + deadlineMins * 60 * 1000,
-      status: 'open',
-      participants: [
-        {
-          userId: currentUser.id,
-          joinedAtMs: now,
-          items:
-            cart.restaurantId === restaurant.id && cart.items.length > 0
-              ? cart.items
-              : [],
-        },
-      ],
-    };
-
-    setGroups((prev) => [newGroup, ...prev]);
-
-    // FR-GRP-02 & FR-NOT-01: Notify ONLY current followers in same tenant
-    const followerIds = tenantFollows
-      .filter((f) => f.followingId === currentUser.id)
-      .map((f) => f.followerId);
-
-    const inviteNotifs: AppNotification[] = followerIds.map((fid) => ({
-      id: `notif-${now}-${fid}`,
-      tenantId: activeTenant.id,
-      recipientUserId: fid,
-      title: `${currentUser.publicId} invited you`,
-      body: `${restaurant.name} • ${cleanPoint} • ${deadlineMins}m window`,
-      type: 'group_invite',
-      groupId: newGroup.id,
-      read: false,
-      createdAtMs: now,
-    }));
-
-    if (inviteNotifs.length > 0) {
-      setNotifications((prev) => [...inviteNotifs, ...prev]);
+    const initialItems =
+      cart.restaurantId === restaurant.id
+        ? cart.items.map(({ productId, name, unitPricePaise, qty }) => ({
+            productId,
+            name,
+            unitPricePaise,
+            qty,
+          }))
+        : [];
+    try {
+      const group = await apiRequest<GroupOrder>('/groups', {
+        method: 'POST',
+        body: { restaurantId, meetingPoint: cleanPoint, deadlineMins, initialItems },
+        authenticated: true,
+      });
+      setGroups((previous) => [group, ...previous.filter((item) => item.id !== group.id)]);
+      if (initialItems.length > 0) {
+        setCart((previous) => ({ ...previous, items: [] }));
+      }
+      return { ok: true, data: group };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
     }
-    appendAudit(currentUser, 'GROUP_CREATED', newGroup.id, 'success');
-    return { ok: true, data: newGroup };
   };
 
   const joinGroupWithCart = (groupId: string): ActionResult => {
@@ -989,82 +1052,57 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!target) {
       return { ok: false, error: 'Group not found in your campus tenant.' };
     }
-    const now = Date.now();
-    if (target.status !== 'open' || now >= target.deadlineUtcMs) {
-      appendAudit(currentUser, 'GROUP_JOIN_REJECTED', target.id, 'denied', 'Group deadline elapsed');
+    if (target.status !== 'open' || nowMs >= target.deadlineUtcMs) {
       return { ok: false, error: 'Group has already closed at its deadline.' };
     }
-    const isHost = target.hostUserId === currentUser.id;
-    const isFollower = tenantFollows.some(
-      (f) => f.followerId === currentUser.id && f.followingId === target.hostUserId
-    );
-    if (!isHost && !isFollower) {
-      appendAudit(currentUser, 'GROUP_JOIN_REJECTED', target.id, 'denied', 'Not a follower of host');
-      return { ok: false, error: 'Only followers of the group host can join.' };
-    }
-
-    const itemsToAttach =
-      cart.restaurantId === target.restaurantId && cart.items.length > 0
-        ? cart.items
-        : [
-            {
-              productId:
-                tenantProducts.find((p) => p.restaurantId === target.restaurantId && p.active)?.id ??
-                'item-1',
-              name:
-                tenantProducts.find((p) => p.restaurantId === target.restaurantId && p.active)
-                  ?.name ?? 'Campus Combo',
-              unitPricePaise:
-                tenantProducts.find((p) => p.restaurantId === target.restaurantId && p.active)
-                  ?.pricePaise ?? 6500,
-              qty: 1,
-            },
-          ];
-
-    // FR-GRP-03: Idempotent participant entry (never duplicates participant)
-    setGroups((prev) =>
-      prev.map((g) => {
-        if (g.id !== groupId) return g;
-        const exists = g.participants.some((p) => p.userId === currentUser.id);
-        const updatedParticipants = exists
-          ? g.participants.map((p) =>
-              p.userId === currentUser.id ? { ...p, items: itemsToAttach } : p
-            )
-          : [...g.participants, { userId: currentUser.id, joinedAtMs: now, items: itemsToAttach }];
-        return { ...g, participants: updatedParticipants };
-      })
-    );
+    const existingItems =
+      target.participants.find((participant) => participant.userId === currentUser.id)?.items ?? [];
     setCart((prev) => ({
       ...prev,
       restaurantId: target.restaurantId,
       mode: 'group',
       groupId: target.id,
-      items: [],
+      meetingPoint: target.meetingPoint,
+      items:
+        existingItems.length > 0
+          ? existingItems
+          : prev.restaurantId === target.restaurantId
+            ? prev.items
+            : [],
     }));
-    appendAudit(currentUser, 'GROUP_JOINED', target.id, 'success');
+    setSelectedRestaurantId(target.restaurantId);
     return { ok: true };
   };
 
-  const resolveHostAloneGroup = (
+  const resolveHostAloneGroup = async (
     groupId: string,
     action: 'convert_solo' | 'cancel'
-  ): ActionResult => {
+  ): Promise<ActionResult<Order>> => {
     const group = groups.find((g) => g.id === groupId);
     if (!group || group.hostUserId !== currentUser.id) {
       return { ok: false, error: 'Only the group host can resolve closure.' };
     }
-    if (action === 'cancel') {
-      setGroups((prev) =>
-        prev.map((g) => (g.id === groupId ? { ...g, status: 'cancelled' } : g))
+    try {
+      const result = await apiRequest<{ group: GroupOrder; order?: Order }>(
+        `/groups/${encodeURIComponent(groupId)}/resolve`,
+        { method: 'POST', body: { action }, authenticated: true }
       );
-      appendAudit(currentUser, 'GROUP_CANCELLED_AT_CLOSURE', groupId, 'success');
-      return { ok: true };
+      setGroups((previous) =>
+        previous.map((item) => (item.id === groupId ? result.group : item))
+      );
+      if (result.order) {
+        setOrders((previous) => [
+          result.order!,
+          ...previous.filter((item) => item.id !== result.order!.id),
+        ]);
+      }
+      return { ok: true, ...(result.order ? { data: result.order } : {}) };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
     }
-    const res = confirmReadyGroup(groupId);
-    return { ok: res.ok, error: res.error };
   };
 
-  const confirmReadyGroup = (groupId: string): ActionResult<Order> => {
+  const confirmReadyGroup = async (groupId: string): Promise<ActionResult<Order>> => {
     const group = groups.find((g) => g.id === groupId);
     if (!group) return { ok: false, error: 'Group not found.' };
     if (group.hostUserId !== currentUser.id) {
@@ -1073,269 +1111,228 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (group.status === 'confirmed') {
       return { ok: false, error: 'Group is already confirmed.' };
     }
-    const restaurant = restaurants.find((r) => r.id === group.restaurantId && r.active);
-    if (!restaurant) return { ok: false, error: 'Restaurant inactive.' };
-
-    // Ensure every participant has at least 1 item or valid items
-    const nonEmptyGroup: GroupOrder = {
-      ...group,
-      participants: group.participants.map((p) =>
-        p.items.length > 0
-          ? p
-          : {
-              ...p,
-              items: [
-                {
-                  productId:
-                    tenantProducts.find((pr) => pr.restaurantId === restaurant.id && pr.active)?.id ??
-                    'default',
-                  name:
-                    tenantProducts.find((pr) => pr.restaurantId === restaurant.id && pr.active)
-                      ?.name ?? 'Campus Special',
-                  unitPricePaise:
-                    tenantProducts.find((pr) => pr.restaurantId === restaurant.id && pr.active)
-                      ?.pricePaise ?? 6500,
-                  qty: 1,
-                },
-              ],
-            }
-      ),
-    };
-
-    const nextNum = orderSeq;
-    setOrderSeq((n) => n + 1);
-    const frozenOrder = computeGroupOrder(
-      nonEmptyGroup,
-      restaurant,
-      extraChargePaise,
-      users,
-      nextNum,
-      Date.now()
-    );
-
-    setGroups((prev) =>
-      prev.map((g) => (g.id === groupId ? { ...nonEmptyGroup, status: 'confirmed' } : g))
-    );
-    setOrders((prev) => [frozenOrder, ...prev]);
-    appendAudit(currentUser, 'GROUP_ORDER_CONFIRMED', frozenOrder.orderCode, 'success');
-    return { ok: true, data: frozenOrder };
+    try {
+      const order = await apiRequest<Order>(
+        `/groups/${encodeURIComponent(groupId)}/confirm`,
+        { method: 'POST', authenticated: true }
+      );
+      setGroups((previous) =>
+        previous.map((item) =>
+          item.id === groupId ? { ...item, status: 'confirmed' } : item
+        )
+      );
+      setOrders((previous) => [order, ...previous.filter((item) => item.id !== order.id)]);
+      return { ok: true, data: order };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
+    }
   };
 
-  const markNotificationsRead = () => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.recipientUserId === currentUser.id ? { ...n, read: true } : n))
-    );
+  const markNotificationsRead = async (): Promise<ActionResult> => {
+    try {
+      await apiRequest('/notifications/read', { method: 'POST', authenticated: true });
+      setNotifications((previous) =>
+        previous.map((notification) =>
+          notification.recipientUserId === currentUser.id
+            ? { ...notification, read: true }
+            : notification
+        )
+      );
+      return { ok: true };
+    } catch (error) {
+      const message = getErrorMessage(error);
+      setDataLoadError(message);
+      return { ok: false, error: message };
+    }
   };
 
-  const submitSupportIssue = (orderCode: string, description: string): ActionResult => {
+  const submitSupportIssue = async (
+    orderCode: string,
+    description: string
+  ): Promise<ActionResult<SupportIssue>> => {
     if (!description.trim()) {
       return { ok: false, error: 'Describe the issue before submitting.' };
     }
-    const newIssue: SupportIssue = {
-      id: `iss-${Date.now()}`,
-      tenantId: activeTenant.id,
-      orderCode,
-      reporterUserId: currentUser.id,
-      description: description.trim(),
-      status: 'open',
-      createdAtMs: Date.now(),
-    };
-    setIssues((prev) => [newIssue, ...prev]);
-    appendAudit(currentUser, 'ISSUE_REPORTED', orderCode, 'success');
-    return { ok: true };
+    try {
+      const issue = await apiRequest<SupportIssue>('/issues', {
+        method: 'POST',
+        body: { orderCode, description: description.trim() },
+        authenticated: true,
+      });
+      setIssues((previous) => [issue, ...previous]);
+      return { ok: true, data: issue };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
+    }
   };
 
   // Manager Actions
-  const createProduct = (
+  const createProduct = async (
     restaurantId: string,
     name: string,
     description: string,
     pricePaise: number
-  ): ActionResult => {
+  ): Promise<ActionResult<Product>> => {
     if (currentUser.role !== 'manager' || currentUser.restaurantId !== restaurantId) {
-      appendAudit(currentUser, 'PRODUCT_CREATE_DENIED', restaurantId, 'denied');
       return { ok: false, error: 'Unauthorized: manager can only edit own restaurant.' };
     }
     if (!name.trim() || pricePaise <= 0) {
       return { ok: false, error: 'Provide item name and positive price.' };
     }
-    const item: Product = {
-      id: `prod-${Date.now()}`,
-      restaurantId,
-      tenantId: currentUser.tenantId,
-      name: name.trim(),
-      description: description.trim() || 'Freshly prepared campus kitchen item.',
-      pricePaise: Math.round(pricePaise),
-      active: true,
-    };
-    setProducts((prev) => [item, ...prev]);
-    appendAudit(currentUser, 'PRODUCT_CREATED', item.id, 'success');
-    return { ok: true };
+    try {
+      const product = await apiRequest<Product>('/manager/products', {
+        method: 'POST',
+        body: { restaurantId, name: name.trim(), description: description.trim(), pricePaise },
+        authenticated: true,
+      });
+      setProducts((previous) => [product, ...previous.filter((item) => item.id !== product.id)]);
+      return { ok: true, data: product };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
+    }
   };
 
-  const updateProduct = (
+  const updateProduct = async (
     productId: string,
     updates: Partial<Pick<Product, 'name' | 'description' | 'pricePaise' | 'active'>>
-  ): ActionResult => {
+  ): Promise<ActionResult<Product>> => {
     const existing = products.find((p) => p.id === productId);
     if (!existing) return { ok: false, error: 'Product not found.' };
     if (currentUser.role !== 'manager' || currentUser.restaurantId !== existing.restaurantId) {
-      appendAudit(currentUser, 'PRODUCT_UPDATE_DENIED', productId, 'denied');
       return { ok: false, error: 'Unauthorized: cannot edit another restaurant catalog.' };
     }
-    setProducts((prev) => prev.map((p) => (p.id === productId ? { ...p, ...updates } : p)));
-    appendAudit(currentUser, 'PRODUCT_UPDATED', productId, 'success');
-    return { ok: true };
+    try {
+      const product = await apiRequest<Product>(`/manager/products/${encodeURIComponent(productId)}`, {
+        method: 'PATCH',
+        body: updates,
+        authenticated: true,
+      });
+      setProducts((previous) =>
+        previous.map((item) => (item.id === productId ? product : item))
+      );
+      return { ok: true, data: product };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
+    }
   };
 
-  const markOrderPacked = (orderId: string): ActionResult => {
+  const markOrderPacked = async (orderId: string): Promise<ActionResult<Order>> => {
     const order = orders.find((o) => o.id === orderId);
     if (!order) return { ok: false, error: 'Order not found.' };
     if (currentUser.role !== 'manager' || currentUser.restaurantId !== order.restaurantId) {
-      appendAudit(currentUser, 'ORDER_PACK_DENIED', order.orderCode, 'denied');
       return { ok: false, error: 'Only owning restaurant manager can pack this order.' };
     }
     if (order.fulfillmentStatus !== 'confirmed') {
       return { ok: false, error: 'Only confirmed orders can transition to packed.' };
     }
-
-    // FR-FUL-03: Assign available active worker in tenant
-    const availableWorker = users.find(
-      (u) => u.tenantId === order.tenantId && u.role === 'worker' && u.status === 'active'
-    );
-
-    setOrders((prev) =>
-      prev.map((o) => {
-        if (o.id !== orderId) return o;
-        if (availableWorker) {
-          return {
-            ...o,
-            fulfillmentStatus: 'assigned',
-            assignedWorkerId: availableWorker.id,
-            pendingAssignmentReason: undefined,
-          };
-        }
-        return {
-          ...o,
-          fulfillmentStatus: 'packed',
-          assignedWorkerId: undefined,
-          pendingAssignmentReason: 'No active delivery worker available',
-        };
-      })
-    );
-
-    appendAudit(
-      currentUser,
-      availableWorker ? 'ORDER_PACKED_AND_ASSIGNED' : 'ORDER_PACKED_PENDING_WORKER',
-      order.orderCode,
-      'success'
-    );
-    return { ok: true };
+    try {
+      const updated = await apiRequest<Order>(
+        `/manager/orders/${encodeURIComponent(orderId)}/pack`,
+        { method: 'POST', authenticated: true }
+      );
+      setOrders((previous) =>
+        previous.map((item) => (item.id === orderId ? updated : item))
+      );
+      return { ok: true, data: updated };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
+    }
   };
 
   // Worker Actions
-  const markOrderComing = (orderId: string): ActionResult => {
+  const markOrderComing = async (orderId: string): Promise<ActionResult<Order>> => {
     const order = orders.find((o) => o.id === orderId);
     if (!order) return { ok: false, error: 'Order not found.' };
     if (currentUser.role !== 'worker' || order.assignedWorkerId !== currentUser.id) {
-      appendAudit(currentUser, 'WORKER_COMING_DENIED', order.orderCode, 'denied');
       return { ok: false, error: 'Only the assigned delivery worker can start delivery.' };
     }
     if (order.fulfillmentStatus !== 'assigned') {
       return { ok: false, error: 'Order must be in assigned state before coming.' };
     }
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, fulfillmentStatus: 'coming' } : o))
-    );
-    appendAudit(currentUser, 'WORKER_COMING', order.orderCode, 'success');
-    return { ok: true };
+    try {
+      const updated = await apiRequest<Order>(
+        `/worker/orders/${encodeURIComponent(orderId)}/coming`,
+        { method: 'POST', authenticated: true }
+      );
+      setOrders((previous) =>
+        previous.map((item) => (item.id === orderId ? updated : item))
+      );
+      return { ok: true, data: updated };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
+    }
   };
 
-  const verifyDeliveryOtp = (orderId: string, enteredOtp: string): ActionResult => {
+  const verifyDeliveryOtp = async (
+    orderId: string,
+    enteredOtp: string
+  ): Promise<ActionResult<Order>> => {
     const order = orders.find((o) => o.id === orderId);
     if (!order) return { ok: false, error: 'Order not found.' };
     if (currentUser.role !== 'worker' || order.assignedWorkerId !== currentUser.id) {
-      appendAudit(currentUser, 'OTP_VERIFY_DENIED', order.orderCode, 'denied');
       return { ok: false, error: 'Only assigned worker can verify handover OTP.' };
     }
-    if (order.fulfillmentStatus === 'delivered') {
-      return { ok: false, error: 'Order already delivered and OTP consumed.' };
-    }
-    if (order.otpLocked || order.otpAttempts >= 3) {
-      return { ok: false, error: 'OTP verification locked after 3 invalid attempts. Escalate to admin.' };
-    }
-    if (enteredOtp.trim() !== order.deliveryOtp) {
-      const nextAttempts = order.otpAttempts + 1;
-      const locked = nextAttempts >= 3;
-      setOrders((prev) =>
-        prev.map((o) =>
-          o.id === orderId ? { ...o, otpAttempts: nextAttempts, otpLocked: locked } : o
-        )
+    try {
+      const updated = await apiRequest<Order>(
+        `/worker/orders/${encodeURIComponent(orderId)}/verify-otp`,
+        { method: 'POST', body: { otp: enteredOtp.trim() }, authenticated: true }
       );
-      // FR-AUD-01: Never log OTP values!
-      appendAudit(
-        currentUser,
-        'DELIVERY_OTP_REJECTED',
-        order.orderCode,
-        'failed',
-        `Attempt ${nextAttempts}/3`
+      setOrders((previous) =>
+        previous.map((item) => (item.id === orderId ? updated : item))
       );
-      return {
-        ok: false,
-        error: locked
-          ? '3 invalid OTP attempts. Handover locked; contact admin.'
-          : `Incorrect OTP. ${3 - nextAttempts} attempt(s) remaining.`,
-      };
+      return { ok: true, data: updated };
+    } catch (error) {
+      try {
+        const latest = await apiRequest<Order[]>('/worker/orders', { authenticated: true });
+        setOrders(latest);
+      } catch (refreshError) {
+        setDataLoadError(getErrorMessage(refreshError));
+      }
+      return { ok: false, error: getErrorMessage(error) };
     }
-
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? {
-              ...o,
-              fulfillmentStatus: 'delivered',
-              deliveredAtMs: Date.now(),
-              otpAttempts: o.otpAttempts + 1,
-            }
-          : o
-      )
-    );
-    appendAudit(currentUser, 'DELIVERY_OTP_VERIFIED', order.orderCode, 'success');
-    return { ok: true };
   };
 
-  const recordCashCollection = (
+  const recordCashCollection = async (
     orderId: string,
     status: 'recorded' | 'disputed',
     amountPaise: number
-  ): ActionResult => {
+  ): Promise<ActionResult<Order>> => {
     const order = orders.find((o) => o.id === orderId);
     if (!order) return { ok: false, error: 'Order not found.' };
     if (currentUser.role !== 'worker' && currentUser.role !== 'admin') {
       return { ok: false, error: 'Unauthorized.' };
     }
-    if (order.cashStatus === 'recorded' && status === 'recorded') {
-      return { ok: true };
+    try {
+      const updated = await apiRequest<Order>(
+        `/worker/orders/${encodeURIComponent(orderId)}/cash`,
+        { method: 'POST', body: { status, amountPaise }, authenticated: true }
+      );
+      setOrders((previous) =>
+        previous.map((item) => (item.id === orderId ? updated : item))
+      );
+      return { ok: true, data: updated };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
     }
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId ? { ...o, cashStatus: status, cashCollectedPaise: amountPaise } : o
-      )
-    );
-    appendAudit(currentUser, `CASH_${status.toUpperCase()}`, order.orderCode, 'success');
-    return { ok: true };
   };
 
   // Admin Actions
-  const toggleUserStatus = (userId: string): ActionResult => {
+  const toggleUserStatus = async (userId: string): Promise<ActionResult<User>> => {
     if (currentUser.role !== 'admin') return { ok: false, error: 'Admin role required.' };
     if (userId === currentUser.id) return { ok: false, error: 'Cannot suspend own admin session.' };
     const target = users.find((u) => u.id === userId);
     if (!target) return { ok: false, error: 'User not found.' };
     const nextStatus = target.status === 'active' ? 'suspended' : 'active';
-    setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, status: nextStatus } : u)));
-    appendAudit(currentUser, `USER_${nextStatus.toUpperCase()}`, target.publicId, 'success');
-    return { ok: true };
+    try {
+      const updated = await apiRequest<User>(
+        `/admin/users/${encodeURIComponent(userId)}/status`,
+        { method: 'PATCH', body: { status: nextStatus }, authenticated: true }
+      );
+      setUsers((previous) => previous.map((user) => (user.id === userId ? updated : user)));
+      return { ok: true, data: updated };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
+    }
   };
 
   const approveWorker = async (userId: string): Promise<ActionResult<User>> => {
@@ -1347,82 +1344,104 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         authenticated: true,
       });
       setUsers((previous) => previous.map((user) => (user.id === userId ? updated : user)));
-      appendAudit(currentUser, 'WORKER_APPROVED', updated.publicId, 'success');
       return { ok: true, data: updated };
     } catch (error) {
       return { ok: false, error: getErrorMessage(error) };
     }
   };
 
-  const toggleRestaurantActive = (restaurantId: string): ActionResult => {
+  const toggleRestaurantActive = async (
+    restaurantId: string
+  ): Promise<ActionResult<Restaurant>> => {
     if (currentUser.role !== 'admin') return { ok: false, error: 'Admin role required.' };
     const target = restaurants.find((r) => r.id === restaurantId);
     if (!target) return { ok: false, error: 'Restaurant not found.' };
-    setRestaurants((prev) =>
-      prev.map((r) => (r.id === restaurantId ? { ...r, active: !r.active } : r))
-    );
-    appendAudit(
-      currentUser,
-      target.active ? 'RESTAURANT_DEACTIVATED' : 'RESTAURANT_ACTIVATED',
-      target.name,
-      'success'
-    );
-    return { ok: true };
+    try {
+      const updated = await apiRequest<Restaurant>(
+        `/admin/restaurants/${encodeURIComponent(restaurantId)}/active`,
+        { method: 'PATCH', body: { active: !target.active }, authenticated: true }
+      );
+      setRestaurants((previous) =>
+        previous.map((restaurant) => (restaurant.id === restaurantId ? updated : restaurant))
+      );
+      return { ok: true, data: updated };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
+    }
   };
 
-  const retryWorkerAssignment = (orderId: string): ActionResult => {
+  const retryWorkerAssignment = async (orderId: string): Promise<ActionResult<Order>> => {
     if (currentUser.role !== 'admin') return { ok: false, error: 'Admin role required.' };
     const order = orders.find((o) => o.id === orderId);
     if (!order) return { ok: false, error: 'Order not found.' };
-    const availableWorker = users.find(
-      (u) => u.tenantId === order.tenantId && u.role === 'worker' && u.status === 'active'
-    );
-    if (!availableWorker) {
-      appendAudit(currentUser, 'WORKER_RETRY_FAILED', order.orderCode, 'failed', 'No active worker');
-      return { ok: false, error: 'No active delivery worker available in this campus tenant.' };
+    try {
+      const updated = await apiRequest<Order>(
+        `/admin/orders/${encodeURIComponent(orderId)}/retry-assignment`,
+        { method: 'POST', authenticated: true }
+      );
+      setOrders((previous) => previous.map((item) => (item.id === orderId ? updated : item)));
+      return { ok: true, data: updated };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
     }
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? {
-              ...o,
-              fulfillmentStatus: 'assigned',
-              assignedWorkerId: availableWorker.id,
-              pendingAssignmentReason: undefined,
-            }
-          : o
-      )
-    );
-    appendAudit(currentUser, 'WORKER_ASSIGNED_RETRY', order.orderCode, 'success');
-    return { ok: true };
   };
 
-  const setExtraChargePaise = (paise: number): ActionResult => {
+  const setExtraChargePaise = async (paise: number): Promise<ActionResult<number>> => {
     if (currentUser.role !== 'admin') return { ok: false, error: 'Admin role required.' };
     if (paise < 0 || !Number.isFinite(paise)) {
       return { ok: false, error: 'Extra charge must be non-negative.' };
     }
     const clean = Math.round(paise);
-    setExtraChargeByTenant((prev) => ({ ...prev, [activeTenant.id]: clean }));
-    appendAudit(currentUser, 'EXTRA_CHARGE_UPDATED', `${clean} paise`, 'success');
-    return { ok: true };
+    try {
+      const result = await apiRequest<{ extraChargePaise: number }>('/admin/charges', {
+        method: 'PUT',
+        body: { extraChargePaise: clean },
+        authenticated: true,
+      });
+      setExtraChargeByTenant((previous) => ({
+        ...previous,
+        [activeTenant.id]: result.extraChargePaise,
+      }));
+      return { ok: true, data: result.extraChargePaise };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
+    }
   };
 
-  const updateAd = (
+  const updateAd = async (
     adId: string,
     updates: Partial<Pick<CampusAd, 'kicker' | 'headline' | 'body' | 'ctaLabel' | 'active'>>
-  ): ActionResult => {
+  ): Promise<ActionResult<CampusAd>> => {
     if (currentUser.role !== 'admin') return { ok: false, error: 'Admin role required.' };
-    setAds((prev) => prev.map((a) => (a.id === adId ? { ...a, ...updates } : a)));
-    appendAudit(currentUser, 'AD_UPDATED', adId, 'success');
-    return { ok: true };
+    try {
+      const updated = await apiRequest<CampusAd>(`/admin/ads/${encodeURIComponent(adId)}`, {
+        method: 'PATCH',
+        body: updates,
+        authenticated: true,
+      });
+      setAds((previous) => previous.map((ad) => (ad.id === adId ? updated : ad)));
+      return { ok: true, data: updated };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
+    }
   };
 
-  const resolveSupportIssue = (issueId: string): ActionResult => {
+  const resolveSupportIssue = async (
+    issueId: string
+  ): Promise<ActionResult<SupportIssue>> => {
     if (currentUser.role !== 'admin') return { ok: false, error: 'Admin role required.' };
-    setIssues((prev) => prev.map((i) => (i.id === issueId ? { ...i, status: 'resolved' } : i)));
-    appendAudit(currentUser, 'ISSUE_RESOLVED', issueId, 'success');
-    return { ok: true };
+    try {
+      const updated = await apiRequest<SupportIssue>(
+        `/admin/issues/${encodeURIComponent(issueId)}/resolve`,
+        { method: 'PATCH', authenticated: true }
+      );
+      setIssues((previous) =>
+        previous.map((issue) => (issue.id === issueId ? updated : issue))
+      );
+      return { ok: true, data: updated };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error) };
+    }
   };
 
   const value: RitualsContextValue = {
@@ -1437,6 +1456,7 @@ export const RitualsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     },
     catalogLoading,
     catalogError,
+    dataLoadError,
     adminUsersLoading,
     adminUsersError,
     retryLoadAdminUsers: () => {

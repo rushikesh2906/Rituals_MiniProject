@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRituals } from '../../store/ritualsStore';
 import { formatIstDateTime, formatPaise } from '../../utils/money';
 
@@ -30,11 +30,29 @@ export const AdminConsole: React.FC = () => {
   const [retryFeedback, setRetryFeedback] = useState('');
   const [approvalFeedback, setApprovalFeedback] = useState('');
   const [approvingWorkerId, setApprovingWorkerId] = useState('');
+  const [actionFeedback, setActionFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
 
   const tenantAd = ads.find((a) => a.tenantId === activeTenant.id);
   const [adHeadline, setAdHeadline] = useState(tenantAd?.headline ?? '');
   const [adBody, setAdBody] = useState(tenantAd?.body ?? '');
   const [adMsg, setAdMsg] = useState('');
+
+  useEffect(() => {
+    setChargeRupees(String(extraChargePaise / 100));
+  }, [extraChargePaise]);
+
+  useEffect(() => {
+    if (!tenantAd) return;
+    setAdHeadline(tenantAd.headline);
+    setAdBody(tenantAd.body);
+  }, [tenantAd?.id, tenantAd?.headline, tenantAd?.body]);
+
+  const showActionResult = (result: { ok: boolean; error?: string }, success: string) => {
+    setActionFeedback({
+      ok: result.ok,
+      msg: result.ok ? success : result.error ?? 'The change could not be saved.',
+    });
+  };
 
   const workers = tenantUsers.filter((u) => u.role === 'worker');
   const pendingOrders = orders.filter(
@@ -62,6 +80,14 @@ export const AdminConsole: React.FC = () => {
             Operations &amp; configuration
           </h1>
         </div>
+        {actionFeedback && (
+          <p
+            className={`rounded px-3 py-2 text-xs font-semibold ${actionFeedback.ok ? 'bg-light-secondary-container text-light-secondary' : 'bg-light-error-container text-light-error'}`}
+            role={actionFeedback.ok ? 'status' : 'alert'}
+          >
+            {actionFeedback.msg}
+          </p>
+        )}
       </div>
 
       {adminTab === 'users' && (
@@ -89,7 +115,11 @@ export const AdminConsole: React.FC = () => {
                 ) : u.role !== 'admin' && (
                   <button
                     type="button"
-                    onClick={() => toggleUserStatus(u.id)}
+                    onClick={() => {
+                      void toggleUserStatus(u.id).then((result) =>
+                        showActionResult(result, 'User status saved.')
+                      );
+                    }}
                     className={`px-3 py-1.5 rounded text-xs font-semibold border ${
                       u.status === 'active'
                         ? 'border-light-outline-variant text-light-error hover:bg-light-error-container'
@@ -117,7 +147,11 @@ export const AdminConsole: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => toggleRestaurantActive(r.id)}
+                onClick={() => {
+                  void toggleRestaurantActive(r.id).then((result) =>
+                    showActionResult(result, 'Restaurant status saved.')
+                  );
+                }}
                 className="px-3 py-1.5 rounded border border-light-outline-variant text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-low"
               >
                 {r.active ? 'Deactivate' : 'Activate'}
@@ -177,7 +211,11 @@ export const AdminConsole: React.FC = () => {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => toggleUserStatus(w.id)}
+                    onClick={() => {
+                      void toggleUserStatus(w.id).then((result) =>
+                        showActionResult(result, 'Worker status saved.')
+                      );
+                    }}
                     className="px-3 py-1.5 rounded border border-light-outline-variant text-xs font-semibold text-light-on-surface"
                   >
                     {w.status === 'active' ? 'Deactivate worker' : 'Activate worker'}
@@ -208,8 +246,9 @@ export const AdminConsole: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      const res = retryWorkerAssignment(o.id);
-                      setRetryFeedback(res.ok ? `Assigned worker to ${o.orderCode}` : res.error ?? 'Failed');
+                      void retryWorkerAssignment(o.id).then((res) => {
+                        setRetryFeedback(res.ok ? `Assigned worker to ${o.orderCode}` : res.error ?? 'Failed');
+                      });
                     }}
                     className="px-3 py-1.5 rounded bg-light-primary text-light-on-primary text-xs font-semibold"
                   >
@@ -230,7 +269,11 @@ export const AdminConsole: React.FC = () => {
             </h2>
             <button
               type="button"
-              onClick={() => updateAd(tenantAd.id, { active: !tenantAd.active })}
+              onClick={() => {
+                void updateAd(tenantAd.id, { active: !tenantAd.active }).then((result) =>
+                  showActionResult(result, 'Banner visibility saved.')
+                );
+              }}
               className={`px-3 py-1.5 rounded text-xs font-semibold ${
                 tenantAd.active
                   ? 'bg-light-secondary text-light-on-secondary'
@@ -241,10 +284,10 @@ export const AdminConsole: React.FC = () => {
             </button>
           </div>
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              updateAd(tenantAd.id, { headline: adHeadline, body: adBody });
-              setAdMsg('Campus promotion updated.');
+              const result = await updateAd(tenantAd.id, { headline: adHeadline, body: adBody });
+              setAdMsg(result.ok ? 'Campus promotion updated.' : result.error ?? 'Could not update banner.');
             }}
             className="flex flex-col gap-3"
           >
@@ -280,12 +323,12 @@ export const AdminConsole: React.FC = () => {
             Applies to future confirmed orders only. Existing frozen order totals remain untouched (FR-ADM-02).
           </p>
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               const paise = Math.round(Number(chargeRupees) * 100);
-              const res = setExtraChargePaise(paise);
+              const res = await setExtraChargePaise(paise);
               setChargeFeedback(
-                res.ok ? `Updated to ${formatPaise(paise)} for future orders.` : res.error ?? 'Invalid'
+                res.ok ? `Updated to ${formatPaise(res.data ?? paise)} for future orders.` : res.error ?? 'Invalid'
               );
             }}
             className="flex items-center gap-2"
@@ -329,7 +372,11 @@ export const AdminConsole: React.FC = () => {
                   {iss.status === 'open' && (
                     <button
                       type="button"
-                      onClick={() => resolveSupportIssue(iss.id)}
+                      onClick={() => {
+                        void resolveSupportIssue(iss.id).then((result) =>
+                          showActionResult(result, 'Issue marked resolved.')
+                        );
+                      }}
                       className="self-start px-3 py-1 rounded bg-light-primary text-light-on-primary text-xs font-semibold"
                     >
                       Mark resolved

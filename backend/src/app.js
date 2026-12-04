@@ -1,6 +1,5 @@
 import cors from 'cors';
 import express from 'express';
-import fs from 'node:fs';
 import helmet from 'helmet';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
@@ -49,9 +48,6 @@ export function createApp() {
     });
     next();
   });
-
-  fs.mkdirSync(env.uploadDir, { recursive: true });
-  app.use('/uploads', express.static(env.uploadDir));
 
   app.use('/api/v1', apiV1Router);
 

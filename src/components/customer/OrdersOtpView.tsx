@@ -19,10 +19,10 @@ export const OrdersOtpView: React.FC = () => {
   );
   const otpCardOrder = activeHostOrder ?? activeParticipantOrder;
 
-  const handleIssueSubmit = (e: React.FormEvent) => {
+  const handleIssueSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const code = issueOrderCode || customerOrders[0]?.orderCode || '#RIT-1042';
-    const res = submitSupportIssue(code, issueText);
+    const res = await submitSupportIssue(code, issueText);
     if (res.ok) {
       setIssueText('');
       setIssueFeedback('Issue logged for admin review.');

@@ -7,8 +7,10 @@ Express.js + MongoDB modular monolith backend for **Rituals** (college-focused f
 - MongoDB + Mongoose (logical multi-tenant isolation via `tenantId`)
 - Socket.IO (real-time invitations & order status updates)
 - Nodemailer (SMTP Email OTP with durable outbox)
-- Multer (tenant-scoped local disk image uploads)
+- Multer (validated in-memory uploads) + MongoDB GridFS
 - `bcryptjs`, `jsonwebtoken`, `zod`, `helmet`, `cors`, `express-rate-limit`
+
+Runtime business records—including accounts, campus catalogs and settings, follows, carts, groups, orders, notifications, support issues, audit events, and refresh sessions—are read from and written to MongoDB through the backend. Uploaded image binaries are stored in MongoDB GridFS. The frontend keeps transient view state and active JWT tokens in browser session storage. The seed job inserts its pilot records into MongoDB.
 
 ## Requirements
 - Node.js 20+
@@ -22,7 +24,9 @@ cp .env.example .env
 ```
 
 Edit `.env` with your `MONGODB_URI`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `OTP_ENCRYPTION_KEY`, and SMTP credentials.
-To register the first administrator, generate a token with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`, temporarily set it as `ADMIN_BOOTSTRAP_TOKEN` in the backend environment, and use the one-time setup form at `/admin`. Remove the token after registration. The backend disables bootstrap once an admin account exists; the token must never be exposed in frontend configuration.
+To provision an administrator from the backend environment, set `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_TENANT_ID`. The account is created once at backend startup if that email is not already registered; it can coexist with previously provisioned administrators. The configured credentials do not overwrite an existing account. Ensure the tenant exists in MongoDB. Admin login continues to require email OTP verification. Use an email inbox you can access, and replace the example credentials with a strong private password before deploying. Keep `.env` private and never expose these values to frontend configuration.
+
+Alternatively, to register the first administrator through the one-time setup form at `/admin`, generate a token with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`, temporarily set it as `ADMIN_BOOTSTRAP_TOKEN`, then remove the token after registration. The backend disables bootstrap once an admin account exists.
 
 ## Seeding Pilot Data
 ```bash

@@ -21,6 +21,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     setAdminTab,
     cart,
     unreadCount,
+    dataLoadError,
     logout,
   } = useRituals();
 
@@ -287,6 +288,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 lg:px-6 py-5 lg:py-6">
+        {dataLoadError && (
+          <p
+            className="mb-4 rounded border border-light-error bg-light-error-container px-3 py-2 text-sm font-semibold text-light-error"
+            role="alert"
+          >
+            Could not load saved account data: {dataLoadError}
+          </p>
+        )}
         {children}
       </main>
 

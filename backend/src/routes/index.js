@@ -3,6 +3,7 @@ import { getDbState } from '../config/database.js';
 import { authController } from '../controllers/authController.js';
 import adminRoutes from './adminRoutes.js';
 import authRoutes from './authRoutes.js';
+import cartRoutes from './cartRoutes.js';
 import { restaurantRouter, uploadRouter } from './catalogRoutes.js';
 import groupRoutes from './groupRoutes.js';
 import managerRoutes from './managerRoutes.js';
@@ -24,6 +25,7 @@ router.get('/health', (_req, res) => {
 
 router.get('/tenants', authController.listTenants);
 router.use('/auth', authRoutes);
+router.use('/cart', cartRoutes);
 router.use('/users', userRouter);
 router.use('/follows', followRouter);
 router.use('/restaurants', restaurantRouter);

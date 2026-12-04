@@ -1,4 +1,5 @@
 import { catalogService } from '../services/catalogService.js';
+import { uploadService } from '../services/uploadService.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 export const catalogController = {
@@ -42,14 +43,24 @@ export const catalogController = {
   }),
 
   uploadImage: asyncHandler(async (req, res) => {
-    const imageUrl = `/uploads/tenants/${req.auth.tenantId}/${req.file.filename}`;
+    const image = await uploadService.saveImage(req.file, req.auth.tenantId);
+    const imageUrl = `/api/v1/uploads/${image.id}`;
     res.status(201).json({
       success: true,
       data: {
         imageUrl,
-        filename: req.file.filename,
-        size: req.file.size,
+        filename: image.filename,
+        size: image.size,
       },
     });
+  }),
+
+  getUploadedImage: asyncHandler(async (req, res, next) => {
+    const image = await uploadService.findImage(req.params.id);
+    res.set('Content-Type', image.contentType || image.metadata?.contentType || 'application/octet-stream');
+    res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    const stream = uploadService.openImageStream(image._id);
+    stream.on('error', next);
+    stream.pipe(res);
   }),
 };

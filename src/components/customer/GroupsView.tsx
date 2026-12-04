@@ -28,9 +28,9 @@ export const GroupsView: React.FC = () => {
   const [deadlineMins, setDeadlineMins] = useState(30);
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = createGroup(restaurantId, meetingPoint, deadlineMins);
+    const res = await createGroup(restaurantId, meetingPoint, deadlineMins);
     if (!res.ok) {
       setFeedback({ ok: false, msg: res.error ?? 'Could not create group.' });
       return;
@@ -139,11 +139,14 @@ export const GroupsView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => {
-                            const res =
-                              group.participants.length === 1
-                                ? resolveHostAloneGroup(group.id, 'convert_solo')
-                                : confirmReadyGroup(group.id);
-                            if (res.ok) setCustomerTab('orders');
+                            void (async () => {
+                              const res =
+                                group.participants.length === 1
+                                  ? await resolveHostAloneGroup(group.id, 'convert_solo')
+                                  : await confirmReadyGroup(group.id);
+                              if (res.ok) setCustomerTab('orders');
+                              else setFeedback({ ok: false, msg: res.error ?? 'Could not confirm group.' });
+                            })();
                           }}
                           className="px-3 py-1.5 rounded bg-light-primary text-light-on-primary text-xs font-semibold"
                         >
@@ -154,7 +157,11 @@ export const GroupsView: React.FC = () => {
                         {group.participants.length === 1 && (
                           <button
                             type="button"
-                            onClick={() => resolveHostAloneGroup(group.id, 'cancel')}
+                            onClick={() => {
+                              void resolveHostAloneGroup(group.id, 'cancel').then((res) => {
+                                if (!res.ok) setFeedback({ ok: false, msg: res.error ?? 'Could not cancel group.' });
+                              });
+                            }}
                             className="px-3 py-1.5 rounded border border-light-outline-variant text-xs font-semibold text-light-error bg-light-surface-container-lowest"
                           >
                             Cancel group
@@ -177,8 +184,10 @@ export const GroupsView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => {
-                            const res = confirmReadyGroup(group.id);
-                            if (res.ok) setCustomerTab('orders');
+                            void confirmReadyGroup(group.id).then((res) => {
+                              if (res.ok) setCustomerTab('orders');
+                              else setFeedback({ ok: false, msg: res.error ?? 'Could not confirm group.' });
+                            });
                           }}
                           className="px-3 py-2 rounded border border-light-secondary text-light-secondary text-xs font-semibold hover:bg-light-secondary-container/30"
                         >

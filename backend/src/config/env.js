@@ -18,6 +18,16 @@ function toBool(value, fallback = false) {
 const nodeEnv = process.env.NODE_ENV || 'development';
 const isProd = nodeEnv === 'production';
 const adminBootstrapToken = process.env.ADMIN_BOOTSTRAP_TOKEN?.trim() || '';
+const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase() || '';
+const adminPassword = process.env.ADMIN_PASSWORD || '';
+
+if (Boolean(adminEmail) !== Boolean(adminPassword)) {
+  throw new Error('ADMIN_EMAIL and ADMIN_PASSWORD must both be configured to provision an administrator.');
+}
+
+if (adminPassword && adminPassword.length < 6) {
+  throw new Error('ADMIN_PASSWORD must contain at least 6 characters.');
+}
 
 if (isProd) {
   const required = ['MONGODB_URI', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'OTP_ENCRYPTION_KEY'];
@@ -42,6 +52,9 @@ export const env = {
   jwtAccessSecret: process.env.JWT_ACCESS_SECRET || 'dev-only-access-secret-change-in-prod-32c',
   jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || 'dev-only-refresh-secret-change-in-prod-32c',
   adminBootstrapToken,
+  adminEmail,
+  adminPassword,
+  adminTenantId: process.env.ADMIN_TENANT_ID?.trim() || 'north-campus',
   jwtAccessTtl: process.env.JWT_ACCESS_TTL || '15m',
   jwtRefreshTtlDays: toInt(process.env.JWT_REFRESH_TTL_DAYS, 7),
   otpEncryptionKey:
@@ -60,7 +73,6 @@ export const env = {
     from: process.env.SMTP_FROM || 'Rituals Campus <no-reply@rituals.local>',
   },
   exposeDemoOtp: !isProd && toBool(process.env.EXPOSE_DEMO_OTP, true),
-  uploadDir: path.resolve(__dirname, '../../', process.env.UPLOAD_DIR || 'uploads'),
   bcryptRounds: toInt(process.env.BCRYPT_ROUNDS, nodeEnv === 'test' ? 4 : 12),
   deadlineWorkerIntervalMs: toInt(process.env.DEADLINE_WORKER_INTERVAL_MS, 5000),
   outboxWorkerIntervalMs: toInt(process.env.OUTBOX_WORKER_INTERVAL_MS, 2000),

@@ -6,9 +6,14 @@ import { logger } from './config/logger.js';
 import { initSocketServer } from './integrations/socket.js';
 import { startDeadlineWorker } from './jobs/deadlineWorker.js';
 import { startOutboxWorker } from './jobs/outboxWorker.js';
+import { authService } from './services/authService.js';
 
 async function bootstrap() {
   await connectDatabase();
+  const adminProvisioned = await authService.ensureConfiguredAdmin();
+  if (adminProvisioned) {
+    logger.info('Configured administrator account provisioned', { tenantId: env.adminTenantId });
+  }
 
   const app = createApp();
   const server = http.createServer(app);

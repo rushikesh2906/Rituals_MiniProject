@@ -14,13 +14,13 @@
 - `CORS_ORIGINS` (comma-separated origins, e.g. `http://localhost:3000`)
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` (optional in dev; falls back to Nodemailer JSON transport when `SMTP_HOST` is empty)
 - `EXPOSE_DEMO_OTP` (`true` in local dev only; MUST be `false` in production)
-- `UPLOAD_DIR` (default `uploads`)
 - `BCRYPT_ROUNDS` (default `12`, `4` in test for speed)
 
 ## Frontend Environment (`.env.example`)
 - `VITE_API_BASE_URL` (backend URL ending in `/api/v1`; set this on the Render Static Site before its build)
 - Add the exact deployed frontend origin to the backend's `CORS_ORIGINS`.
 - The frontend loads active campuses and authenticated restaurant/product catalog data from the backend API.
+- Carts are stored per authenticated customer in MongoDB; uploaded image binaries use the `ritualsImages` GridFS bucket in the same MongoDB database. No persistent local upload directory is required.
 
 ## Initial Catalog Provisioning
 - Keep the live `MONGODB_URI` in the backend service's secret environment variables, not in a checked-in example file.

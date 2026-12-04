@@ -6,7 +6,7 @@ Derived from [Rituals_Architecture_b89d24a9.pdf](file:///c:/Users/Student/Deskto
 - **Client**: React SPA + Fetch API + Socket.IO client (served via Vite in dev, static `dist/` behind reverse proxy in production).
 - **Backend**: Single deployable **Express.js Modular Monolith** with Socket.IO attached to the HTTP server and in-process background workers (deadline closer + durable outbox dispatcher), extractable into a separate worker process when load warrants.
 - **Database**: MongoDB (Mongoose). Shared collections with logical `tenantId` isolation and compound tenant-scoped unique indexes. Replica set supported for multi-document transactions when configured, with atomic conditional updates.
-- **Storage**: Local disk via Multer (`uploads/tenants/<tenantId>/...`) for MVP product and ad images (object storage path abstraction ready for production).
+- **Storage**: Customer carts are persisted in MongoDB; validated product/ad image uploads are stored in MongoDB GridFS.
 - **Email**: Nodemailer via SMTP (or JSON/log transport in local dev/test) driven by the durable outbox.
 
 ## Request & Data Flow

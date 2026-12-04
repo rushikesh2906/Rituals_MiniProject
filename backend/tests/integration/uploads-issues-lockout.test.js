@@ -1,6 +1,4 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import test, { after, before } from 'node:test';
 import request from 'supertest';
 import { processNextOutboxEvent } from '../../src/jobs/outboxWorker.js';
@@ -30,7 +28,7 @@ after(async () => {
   await teardownTestDb();
 });
 
-test('Multer upload validates role and magic bytes, cleaning up invalid files', async () => {
+test('Multer upload validates role and magic bytes, then serves the GridFS image', async () => {
   const aarav = await loginSeedUser('aarav.24@campus.edu');
   const manager = await loginSeedUser('manager@chaipoint.campus');
 
@@ -53,21 +51,25 @@ test('Multer upload validates role and magic bytes, cleaning up invalid files', 
     .attach('image', spoofedPng, { filename: 'bad.png', contentType: 'image/png' })
     .expect(400);
 
-  // Valid PNG succeeds and returns tenant-scoped path
+  // Valid PNG succeeds and returns a stable API image URL
   const okRes = await request(app)
     .post('/api/v1/uploads/image')
     .set('Authorization', `Bearer ${manager.accessToken}`)
     .attach('image', validPng, { filename: 'chai.png', contentType: 'image/png' })
     .expect(201);
 
-  assert.match(okRes.body.data.imageUrl, /^\/uploads\/tenants\/north-campus\/.+\.png$/);
-
-  const uploadedDiskPath = path.resolve(
-    process.cwd(),
-    okRes.body.data.imageUrl.replace(/^\//, '')
-  );
-  assert.equal(fs.existsSync(uploadedDiskPath), true);
-  fs.rmSync(uploadedDiskPath, { force: true });
+  assert.match(okRes.body.data.imageUrl, /^\/api\/v1\/uploads\/[a-f\d]{24}$/i);
+  const imageRes = await request(app)
+    .get(okRes.body.data.imageUrl)
+    .buffer(true)
+    .parse((response, callback) => {
+      const chunks = [];
+      response.on('data', (chunk) => chunks.push(chunk));
+      response.on('end', () => callback(null, Buffer.concat(chunks)));
+    })
+    .expect(200);
+  assert.equal(imageRes.headers['content-type'], 'image/png');
+  assert.deepEqual(imageRes.body, validPng);
 });
 
 test('Delivery OTP locks after 3 invalid attempts, support issues resolve, and user suspension blocks access', async () => {

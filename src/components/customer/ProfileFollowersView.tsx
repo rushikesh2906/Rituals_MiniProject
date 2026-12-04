@@ -19,6 +19,7 @@ export const ProfileFollowersView: React.FC = () => {
   const [lookupAttempted, setLookupAttempted] = useState(false);
   const [lookupResult, setLookupResult] = useState<User | null>(null);
   const [followError, setFollowError] = useState('');
+  const [followBusy, setFollowBusy] = useState(false);
 
   const followingUsers = useMemo(() => {
     const ids = new Set(
@@ -37,11 +38,25 @@ export const ProfileFollowersView: React.FC = () => {
     }, 0);
   }, [customerOrders, currentUser.id]);
 
-  const handleLookup = (e: React.FormEvent) => {
+  const handleLookup = async (e: React.FormEvent) => {
     e.preventDefault();
     setFollowError('');
     setLookupAttempted(true);
-    setLookupResult(lookupPublicProfile(lookupInput));
+    setLookupResult(null);
+    const result = await lookupPublicProfile(lookupInput);
+    if (!result.ok) {
+      setFollowError(result.error ?? 'Could not search for that student.');
+      return;
+    }
+    setLookupResult(result.data ?? null);
+  };
+
+  const handleToggleFollow = async (targetId: string) => {
+    setFollowBusy(true);
+    setFollowError('');
+    const result = await toggleFollow(targetId);
+    if (!result.ok) setFollowError(result.error ?? 'Could not update following.');
+    setFollowBusy(false);
   };
 
   const isFollowingUser = (targetId: string) =>
@@ -130,10 +145,8 @@ export const ProfileFollowersView: React.FC = () => {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => {
-                      const res = toggleFollow(lookupResult.id);
-                      if (!res.ok) setFollowError(res.error ?? '');
-                    }}
+                    onClick={() => void handleToggleFollow(lookupResult.id)}
+                    disabled={followBusy}
                     className={`px-3 py-1.5 rounded text-xs font-semibold whitespace-nowrap ${
                       isFollowingUser(lookupResult.id)
                         ? 'border border-light-outline-variant text-light-on-surface bg-light-surface-container-lowest'
@@ -175,7 +188,8 @@ export const ProfileFollowersView: React.FC = () => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => toggleFollow(friend.id)}
+                    onClick={() => void handleToggleFollow(friend.id)}
+                    disabled={followBusy}
                     className="px-3 py-1.5 rounded border border-light-outline-variant text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-low whitespace-nowrap"
                   >
                     Following

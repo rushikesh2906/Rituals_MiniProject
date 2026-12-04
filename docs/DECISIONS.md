@@ -36,10 +36,17 @@
 - **Date**: 2026-12-04
 
 ## DEC-006
-- **Decision**: Use local disk storage via Multer under `uploads/tenants/<tenantId>/` with magic-byte/MIME validation and size limits for MVP product and ad images.
-- **Why**: PRD Section 08 & Architecture Section 05 explicitly specify "MVP local Multer; production object storage with tenant paths and validated uploads".
-- **Alternatives considered**: Direct S3/GCS integration (out of MVP scope).
-- **Impact**: Zero external storage dependency for pilot; tenant-prefixed paths ease future object-storage migration.
+- **Decision**: Store uploaded product and ad images in MongoDB GridFS after Multer MIME, magic-byte, and size validation.
+- **Why**: Persistent media must survive redeployments and be stored alongside application data in MongoDB.
+- **Alternatives considered**: Ephemeral backend disk storage and external object storage.
+- **Impact**: Uploaded image bytes persist in the `ritualsImages` bucket and are retrieved through a stable API URL.
+- **Date**: 2026-12-04
+
+## DEC-008
+- **Decision**: Persist each customer's editable cart in MongoDB, keyed by the authenticated tenant and user.
+- **Why**: Carts should survive browser refreshes and must not be shared between accounts.
+- **Alternatives considered**: Browser-only state or client-provided ownership identifiers.
+- **Impact**: Authenticated customers use the `/api/v1/cart` endpoints; checkout still validates prices and availability server-side.
 - **Date**: 2026-12-04
 
 ## DEC-007

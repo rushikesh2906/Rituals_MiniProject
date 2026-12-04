@@ -108,7 +108,7 @@ export interface Order {
   fulfillmentStatus: FulfillmentStatus;
   assignedWorkerId?: string;
   pendingAssignmentReason?: string;
-  deliveryOtp: string;
+  deliveryOtp?: string;
   otpAttempts: number;
   otpLocked: boolean;
   cashStatus: CashStatus;

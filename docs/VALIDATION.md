@@ -14,4 +14,4 @@ Validation is enforced via Zod schemas in `src/validators/` using `validate(sche
 - **Meeting Point**: non-empty trimmed string, 3–140 chars (no geolocation coordinates required).
 - **Group Deadline (`deadlineMins`)**: integer `1..1440` (must yield a future `deadlineUtcMs > nowMs`).
 - **Idempotency Key**: non-empty string, 6–128 chars.
-- **Image Uploads**: Multer validates size `<= 2MB`, MIME `image/jpeg | image/png | image/webp`, and magic bytes on disk before returning URL.
+- **Image Uploads**: Multer validates size `<= 2MB`, MIME `image/jpeg | image/png | image/webp`, and magic bytes before storing bytes in MongoDB GridFS.

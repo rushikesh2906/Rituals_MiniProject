@@ -63,7 +63,7 @@ export const orderRepository = {
     return OrderModel.find({
       tenantId,
       fulfillmentStatus: FULFILLMENT_STATUS.PACKED,
-      $or: [{ assignedWorkerId: null }, { assignedWorkerId: { $exists: false } }],
+      assignedWorkerId: null,
     })
       .sort({ createdAtMs: -1 })
       .lean();
@@ -104,7 +104,7 @@ export const orderRepository = {
         id: orderId,
         tenantId,
         fulfillmentStatus: FULFILLMENT_STATUS.PACKED,
-        $or: [{ assignedWorkerId: null }, { assignedWorkerId: { $exists: false } }],
+        assignedWorkerId: null,
       },
       {
         $set: {

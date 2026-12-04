@@ -96,7 +96,17 @@ export const WorkerConsole: React.FC = () => {
                 {order.fulfillmentStatus === 'assigned' && (
                   <button
                     type="button"
-                    onClick={() => markOrderComing(order.id)}
+                    onClick={() => {
+                      void markOrderComing(order.id).then((res) => {
+                        setOtpMessages((previous) => ({
+                          ...previous,
+                          [order.id]: {
+                            ok: res.ok,
+                            msg: res.ok ? 'Delivery status updated.' : res.error ?? 'Could not update order.',
+                          },
+                        }));
+                      });
+                    }}
                     className="w-full py-2.5 px-4 rounded bg-light-secondary text-light-on-secondary text-sm font-semibold hover:bg-light-tertiary transition-colors"
                   >
                     Mark as coming to {order.meetingPoint}
@@ -110,9 +120,9 @@ export const WorkerConsole: React.FC = () => {
                       Enter 4-digit host delivery OTP (attempts: {order.otpAttempts}/3)
                     </span>
                     <form
-                      onSubmit={(e) => {
+                      onSubmit={async (e) => {
                         e.preventDefault();
-                        const res = verifyDeliveryOtp(order.id, otpInputs[order.id] ?? '');
+                        const res = await verifyDeliveryOtp(order.id, otpInputs[order.id] ?? '');
                         setOtpMessages((prev) => ({
                           ...prev,
                           [order.id]: {
@@ -169,18 +179,34 @@ export const WorkerConsole: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() =>
-                          recordCashCollection(order.id, 'disputed', order.cashCollectedPaise)
-                        }
+                        onClick={() => {
+                          void recordCashCollection(order.id, 'disputed', order.cashCollectedPaise).then((res) => {
+                            setOtpMessages((previous) => ({
+                              ...previous,
+                              [order.id]: {
+                                ok: res.ok,
+                                msg: res.ok ? 'Shortage reported.' : res.error ?? 'Could not report shortage.',
+                              },
+                            }));
+                          });
+                        }}
                         className="px-3 py-1.5 rounded border border-light-outline-variant text-xs font-semibold text-light-error bg-light-surface-container-lowest"
                       >
                         Report shortage
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
-                          recordCashCollection(order.id, 'recorded', order.totalOrderPaise)
-                        }
+                        onClick={() => {
+                          void recordCashCollection(order.id, 'recorded', order.totalOrderPaise).then((res) => {
+                            setOtpMessages((previous) => ({
+                              ...previous,
+                              [order.id]: {
+                                ok: res.ok,
+                                msg: res.ok ? 'Cash collection saved.' : res.error ?? 'Could not save cash collection.',
+                              },
+                            }));
+                          });
+                        }}
                         className="px-3 py-1.5 rounded bg-light-primary text-light-on-primary text-xs font-semibold"
                       >
                         Record cash received
@@ -194,6 +220,14 @@ export const WorkerConsole: React.FC = () => {
                     </span>
                   )}
                 </div>
+                {otpMessages[order.id] && order.fulfillmentStatus !== 'coming' && (
+                  <p
+                    className={`text-xs font-semibold ${otpMessages[order.id].ok ? 'text-light-secondary' : 'text-light-error'}`}
+                    role={otpMessages[order.id].ok ? 'status' : 'alert'}
+                  >
+                    {otpMessages[order.id].msg}
+                  </p>
+                )}
               </article>
             );
           })}

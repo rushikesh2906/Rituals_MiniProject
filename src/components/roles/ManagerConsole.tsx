@@ -28,6 +28,7 @@ export const ManagerConsole: React.FC = () => {
   const [newDesc, setNewDesc] = useState('');
   const [newPriceRupees, setNewPriceRupees] = useState('50');
   const [formMsg, setFormMsg] = useState('');
+  const [orderActionMessage, setOrderActionMessage] = useState('');
   const [editingPriceId, setEditingPriceId] = useState<string | null>(null);
   const [priceDraft, setPriceDraft] = useState('');
 
@@ -39,10 +40,10 @@ export const ManagerConsole: React.FC = () => {
     );
   }
 
-  const handleCreateProduct = (e: React.FormEvent) => {
+  const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     const rupees = Number(newPriceRupees);
-    const res = createProduct(myRestaurant.id, newName, newDesc, Math.round(rupees * 100));
+    const res = await createProduct(myRestaurant.id, newName, newDesc, Math.round(rupees * 100));
     if (res.ok) {
       setNewName('');
       setNewDesc('');
@@ -64,6 +65,11 @@ export const ManagerConsole: React.FC = () => {
             {myRestaurant.name}
           </h1>
         </div>
+        {orderActionMessage && (
+          <p className="rounded bg-light-error-container px-3 py-2 text-xs font-semibold text-light-error" role="alert">
+            {orderActionMessage}
+          </p>
+        )}
         <span className="font-mono text-xs text-light-on-surface-variant tabular-nums">
           {myOrders.filter((o) => o.fulfillmentStatus === 'confirmed').length} awaiting pack
         </span>
@@ -142,7 +148,11 @@ export const ManagerConsole: React.FC = () => {
                     {order.fulfillmentStatus === 'confirmed' && (
                       <button
                         type="button"
-                        onClick={() => markOrderPacked(order.id)}
+                        onClick={() => {
+                          void markOrderPacked(order.id).then((result) => {
+                            setOrderActionMessage(result.ok ? '' : result.error ?? 'Could not update order.');
+                          });
+                        }}
                         className="px-4 py-2 rounded bg-light-primary text-light-on-primary text-xs font-semibold hover:bg-light-primary-container transition-colors"
                       >
                         Mark order packed
@@ -188,7 +198,9 @@ export const ManagerConsole: React.FC = () => {
                         e.preventDefault();
                         const val = Number(priceDraft);
                         if (val > 0) {
-                          updateProduct(product.id, { pricePaise: Math.round(val * 100) });
+                          void updateProduct(product.id, { pricePaise: Math.round(val * 100) }).then((result) => {
+                            setFormMsg(result.ok ? 'Price updated.' : result.error ?? 'Could not update price.');
+                          });
                         }
                         setEditingPriceId(null);
                       }}
@@ -225,7 +237,11 @@ export const ManagerConsole: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => updateProduct(product.id, { active: !product.active })}
+                    onClick={() => {
+                      void updateProduct(product.id, { active: !product.active }).then((result) => {
+                        setFormMsg(result.ok ? 'Product status updated.' : result.error ?? 'Could not update product.');
+                      });
+                    }}
                     className="px-3 py-1.5 rounded border border-light-outline-variant text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-low"
                   >
                     {product.active ? 'Deactivate' : 'Activate'}

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { resolveApiAssetUrl } from '../utils/api';
 
 interface ResilientFoodImageProps {
   src: string;
@@ -34,7 +35,7 @@ export const ResilientFoodImage: React.FC<ResilientFoodImageProps> = ({
 
   return (
     <img
-      src={src}
+      src={resolveApiAssetUrl(src)}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}

@@ -1,6 +1,6 @@
 # Rituals — API Contract (`/api/v1`)
 
-All endpoints return JSON. Protected endpoints require `Authorization: Bearer <accessToken>`.
+JSON endpoints return JSON; image retrieval returns the stored image bytes. Protected endpoints require `Authorization: Bearer <accessToken>`.
 Error responses follow `ERROR_HANDLING.md`.
 
 ## Health & Bootstrap
@@ -54,6 +54,13 @@ Error responses follow `ERROR_HANDLING.md`.
   - `200 { success: true, data: Product }` or `403` if another restaurant
 - `POST /api/v1/uploads/image` (Auth: `manager` | `admin`, `multipart/form-data`, field `image`)
   - `201 { success: true, data: { imageUrl, filename, size } }`
+- `GET /api/v1/uploads/:id` (Public) → stored image bytes from MongoDB GridFS, with the original content type.
+
+## Customer Cart (`/api/v1/cart`)
+- `GET /api/v1/cart` (Auth: `customer`) → the caller's saved cart, or an empty cart.
+- `PUT /api/v1/cart` (Auth: `customer`)
+  - Body: `{ restaurantId, mode, groupId?, meetingPoint, items, lastValidatedPriceSnapshot }`
+  - Saves by authenticated tenant and user; client-supplied ownership identifiers are ignored.
 
 ## Groups (`/api/v1/groups`)
 - `GET /api/v1/groups` (Auth: `customer`) → `200 { success: true, data: GroupOrder[] }` (eligible follower groups + hosted/joined groups in tenant)

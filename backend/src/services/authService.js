@@ -185,6 +185,53 @@ async function createPendingUser({
 }
 
 export const authService = {
+  async ensureConfiguredAdmin({
+    email = env.adminEmail,
+    password = env.adminPassword,
+    tenantId = env.adminTenantId,
+  } = {}) {
+    if (!email && !password) return false;
+    if (!email || !password) {
+      throw new Error('ADMIN_EMAIL and ADMIN_PASSWORD must both be configured to provision an administrator.');
+    }
+
+    const existing = await userRepository.findByEmail(email.trim().toLowerCase());
+    if (existing) {
+      if (existing.role !== ROLES.ADMIN) {
+        throw new Error('ADMIN_EMAIL is already registered to a non-administrator account.');
+      }
+      return false;
+    }
+
+    const tenant = await userRepository.findTenantById(tenantId);
+    if (!tenant) {
+      throw new Error(`Configured administrator tenant "${tenantId}" does not exist or is inactive.`);
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    try {
+      await userRepository.createUser({
+        id: generateId('u'),
+        publicId: `@admin_${sha256(cleanEmail).slice(0, 8)}`,
+        name: 'Rituals Administrator',
+        initials: 'RA',
+        email: cleanEmail,
+        passwordHash: await bcrypt.hash(password, env.bcryptRounds),
+        role: ROLES.ADMIN,
+        tenantId,
+        status: USER_STATUS.ACTIVE,
+        emailVerified: true,
+      });
+      return true;
+    } catch (error) {
+      if (error?.code === 11000) {
+        const raced = await userRepository.findByEmail(cleanEmail);
+        if (raced?.role === ROLES.ADMIN) return false;
+      }
+      throw error;
+    }
+  },
+
   async listTenants() {
     return userRepository.listActiveTenants();
   },

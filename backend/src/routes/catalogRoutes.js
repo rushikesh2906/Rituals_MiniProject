@@ -17,6 +17,7 @@ restaurantRouter.get('/', catalogController.browse);
 restaurantRouter.get('/:id', catalogController.getRestaurant);
 
 export const uploadRouter = Router();
+uploadRouter.get('/:id', catalogController.getUploadedImage);
 uploadRouter.post(
   '/image',
   authenticate,

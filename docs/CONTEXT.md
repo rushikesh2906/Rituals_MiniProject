@@ -8,7 +8,7 @@
 ## Core Modules
 1. **Identity & Auth**: Registration, bcrypt password hashing, 6-digit email OTP verification, short-lived JWT access tokens, rotating refresh sessions, and tenant membership resolution.
 2. **Profiles & Social Graph**: Unique `@publicId` lookup (without exposing private email) and tenant-scoped directed follow/unfollow graph.
-3. **Catalog & Cart Validation**: Tenant-scoped restaurants & menu products, manager catalog CRUD with Multer local image upload, and server-side checkout price/availability validation.
+3. **Catalog & Cart Validation**: Tenant-scoped restaurants & menu products, manager catalog CRUD with MongoDB GridFS image uploads, MongoDB-persisted customer carts, and server-side checkout price/availability validation.
 4. **Group Ordering & Deadlines**: Host-created groups with free-text campus meeting point and UTC deadline, follower-only invitation fan-out, atomic deadline-enforced joins, background deadline closure worker with restart recovery, host-alone confirmation flow, and integer-paise fee splitting.
 5. **Orders & Offline Cash**: Idempotent individual and group order confirmation, frozen line-item & charge snapshots, and separate offline cash ledger (`due`, `recorded`, `disputed`).
 6. **Fulfillment & Delivery OTP**: Restaurant consolidated order view, `confirmed -> packed -> assigned -> coming -> delivered` state machine, single active worker assignment, host-only 4-digit delivery OTP with 3-attempt lockout.
@@ -20,7 +20,7 @@
 - **Database**: MongoDB (Mongoose ODM; replica set recommended for multi-document transactions, with atomic conditional fallback)
 - **Realtime**: Socket.IO (tenant- and user-scoped rooms)
 - **Email**: Nodemailer (SMTP; console/JSON transport fallback in local dev/test)
-- **Media Storage**: Multer local disk (`uploads/tenants/<tenantId>/...`)
+- **Media & Cart Storage**: MongoDB (Mongoose) for customer carts and GridFS image binaries; Multer validates uploads in memory before persistence.
 - **Auth & Security**: `bcryptjs`, `jsonwebtoken`, `helmet`, `cors`, `express-rate-limit`, `zod`
 
 ## Architecture & Isolation

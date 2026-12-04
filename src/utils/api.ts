@@ -29,6 +29,11 @@ function getApiBaseUrl(): string {
   return baseUrl;
 }
 
+export function resolveApiAssetUrl(assetUrl: string): string {
+  if (/^https?:\/\//i.test(assetUrl) || !assetUrl.startsWith('/api/v1/')) return assetUrl;
+  return `${getApiBaseUrl().replace(/\/api\/v1\/?$/, '')}${assetUrl}`;
+}
+
 export function getAccessToken(): string | null {
   return sessionStorage.getItem(ACCESS_TOKEN_KEY);
 }

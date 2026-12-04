@@ -25,6 +25,7 @@ export const RestaurantsCartView: React.FC = () => {
 
   const [checkoutFeedback, setCheckoutFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [idempotencySeed, setIdempotencySeed] = useState<string>(() => `chk_${Date.now()}`);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
 
   const activeRestaurants = useMemo(
     () => tenantRestaurants.filter((r) => r.active),
@@ -94,19 +95,24 @@ export const RestaurantsCartView: React.FC = () => {
     );
   }
 
-  const handleCheckout = () => {
-    const res = checkoutCart(idempotencySeed);
-    if (!res.ok) {
-      setCheckoutFeedback({ ok: false, msg: res.error ?? 'Checkout blocked.' });
-      return;
+  const handleCheckout = async () => {
+    setCheckoutBusy(true);
+    try {
+      const res = await checkoutCart(idempotencySeed);
+      if (!res.ok) {
+        setCheckoutFeedback({ ok: false, msg: res.error ?? 'Checkout blocked.' });
+        return;
+      }
+      setIdempotencySeed(`chk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
+      setCheckoutFeedback({
+        ok: true,
+        msg: isGroupMode
+          ? 'Joined group with items! Host finalizes at deadline.'
+          : `Order ${res.data?.orderCode ?? ''} confirmed!`,
+      });
+    } finally {
+      setCheckoutBusy(false);
     }
-    setIdempotencySeed(`chk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
-    setCheckoutFeedback({
-      ok: true,
-      msg: isGroupMode
-        ? 'Joined group with items! Host finalizes at deadline.'
-        : `Order ${res.data?.orderCode ?? ''} confirmed!`,
-    });
   };
 
   return (
@@ -388,11 +394,13 @@ export const RestaurantsCartView: React.FC = () => {
 
           <button
             type="button"
-            disabled={itemCount === 0}
+            disabled={itemCount === 0 || checkoutBusy}
             onClick={handleCheckout}
             className="w-full py-3 px-4 rounded bg-light-primary text-light-on-primary text-sm font-semibold hover:bg-light-primary-container disabled:opacity-45 transition-colors"
           >
-            {isGroupMode
+            {checkoutBusy
+              ? 'Saving order…'
+              : isGroupMode
               ? `Attach to group (${formatPaise(totalDuePaise)})`
               : `Confirm solo order (${formatPaise(totalDuePaise)})`}
           </button>
