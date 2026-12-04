@@ -10,12 +10,50 @@ import { AdminConsole } from './components/roles/AdminConsole';
 import { ManagerConsole } from './components/roles/ManagerConsole';
 import { WorkerConsole } from './components/roles/WorkerConsole';
 import { RitualsProvider, useRituals } from './store/ritualsStore';
+import type { UserRole } from './types/rituals';
 
-const RitualsWorkspace: React.FC = () => {
-  const { session, currentUser, customerTab } = useRituals();
+type RestrictedRole = Extract<UserRole, 'admin' | 'manager'>;
+
+const RitualsWorkspace: React.FC<{ requiredRole?: RestrictedRole }> = ({ requiredRole }) => {
+  const { session, currentUser, customerTab, logout } = useRituals();
 
   if (!session.authenticated) {
-    return <AuthGate />;
+    return <AuthGate requiredRole={requiredRole} />;
+  }
+
+  if (requiredRole && currentUser.role !== requiredRole) {
+    const workspacePath = currentUser.role === 'manager' ? '/restaurant-login' : '/';
+    const workspaceLabel =
+      currentUser.role === 'manager'
+        ? 'Open manager sign-in'
+        : currentUser.role === 'customer'
+          ? 'Open student sign-in'
+          : `Open ${currentUser.role} workspace`;
+
+    return (
+      <main className="min-h-screen bg-light-surface flex items-center justify-center p-6">
+        <section className="max-w-md rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-6 text-center">
+          <h1 className="font-headline text-xl font-bold text-light-on-surface">
+            This page requires a {requiredRole} account
+          </h1>
+          <p className="mt-2 text-sm text-light-on-surface-variant">
+            You are signed in as {currentUser.role}. Sign out to use a different account.
+          </p>
+          <div className="mt-5 flex flex-col gap-3">
+            <button
+              type="button"
+              onClick={logout}
+              className="rounded bg-light-primary px-4 py-2 text-sm font-semibold text-light-on-primary"
+            >
+              Sign out
+            </button>
+            <a href={workspacePath} className="text-sm font-semibold text-light-primary underline">
+              {workspaceLabel}
+            </a>
+          </div>
+        </section>
+      </main>
+    );
   }
 
   return (
@@ -37,9 +75,13 @@ const RitualsWorkspace: React.FC = () => {
 };
 
 export default function App() {
+  const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
+  const requiredRole: RestrictedRole | undefined =
+    pathname === '/admin' ? 'admin' : pathname === '/restaurant-login' ? 'manager' : undefined;
+
   return (
     <RitualsProvider>
-      <RitualsWorkspace />
+      <RitualsWorkspace requiredRole={requiredRole} />
     </RitualsProvider>
   );
 }

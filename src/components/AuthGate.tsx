@@ -1,7 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useRituals } from '../store/ritualsStore';
+import type { UserRole } from '../types/rituals';
 
-export const AuthGate: React.FC = () => {
+interface AuthGateProps {
+  requiredRole?: Extract<UserRole, 'admin' | 'manager'>;
+}
+
+export const AuthGate: React.FC<AuthGateProps> = ({ requiredRole }) => {
   const {
     tenants,
     tenantsLoading,
@@ -114,52 +119,60 @@ export const AuthGate: React.FC = () => {
             </span>
             <div>
               <h1 className="font-headline text-2xl font-bold text-light-on-surface">
-                Rituals Campus Access
+                {requiredRole === 'admin'
+                  ? 'Administrator sign in'
+                  : requiredRole === 'manager'
+                    ? 'Restaurant manager sign in'
+                    : 'Rituals Campus Access'}
               </h1>
               <p className="text-sm text-light-on-surface-variant">
-                Email OTP verification &amp; tenant-scoped JWT session
+                {requiredRole
+                  ? 'Sign in with your provisioned account and verify the email OTP.'
+                  : 'Email OTP verification &amp; tenant-scoped JWT session'}
               </p>
             </div>
           </div>
 
-          {tenantLoadError && (
+          {!requiredRole && tenantLoadError && (
             <p className="text-xs font-semibold text-light-error bg-light-error-container px-3 py-2 rounded">
               Could not load campus accounts: {tenantLoadError}
             </p>
           )}
 
-          <div className="grid grid-cols-2 gap-1 p-1 rounded bg-light-surface-container-low border border-light-outline-variant">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setStep('credentials');
-                setError('');
-              }}
-              className={`py-2 px-3 rounded text-sm font-semibold transition-colors whitespace-nowrap ${
-                mode === 'login'
-                  ? 'bg-light-primary text-light-on-primary'
-                  : 'text-light-on-surface-variant hover:text-light-on-surface'
-              }`}
-            >
-              Sign in with OTP
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('register');
-                setStep('credentials');
-                setError('');
-              }}
-              className={`py-2 px-3 rounded text-sm font-semibold transition-colors whitespace-nowrap ${
-                mode === 'register'
-                  ? 'bg-light-primary text-light-on-primary'
-                  : 'text-light-on-surface-variant hover:text-light-on-surface'
-              }`}
-            >
-              Register student
-            </button>
-          </div>
+          {!requiredRole && (
+            <div className="grid grid-cols-2 gap-1 p-1 rounded bg-light-surface-container-low border border-light-outline-variant">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setStep('credentials');
+                  setError('');
+                }}
+                className={`py-2 px-3 rounded text-sm font-semibold transition-colors whitespace-nowrap ${
+                  mode === 'login'
+                    ? 'bg-light-primary text-light-on-primary'
+                    : 'text-light-on-surface-variant hover:text-light-on-surface'
+                }`}
+              >
+                Sign in with OTP
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('register');
+                  setStep('credentials');
+                  setError('');
+                }}
+                className={`py-2 px-3 rounded text-sm font-semibold transition-colors whitespace-nowrap ${
+                  mode === 'register'
+                    ? 'bg-light-primary text-light-on-primary'
+                    : 'text-light-on-surface-variant hover:text-light-on-surface'
+                }`}
+              >
+                Register student
+              </button>
+            </div>
+          )}
 
           {step === 'credentials' ? (
             <form onSubmit={handleRequestOtp} className="flex flex-col gap-4">
@@ -350,17 +363,25 @@ export const AuthGate: React.FC = () => {
         {/* Account information */}
         <aside className="lg:col-span-5 rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-6 flex flex-col gap-3">
           <h2 className="font-headline text-lg font-bold text-light-on-surface">
-            Your campus account
+            {requiredRole
+              ? requiredRole === 'admin'
+                ? 'Administrator access'
+                : 'Restaurant manager access'
+              : 'Your campus account'}
           </h2>
           <p className="text-xs text-light-on-surface-variant">
-            Sign in or register with your campus details. New registrations are saved in the connected database and activated after email OTP verification.
+            {requiredRole
+              ? 'This workspace requires an account provisioned with the matching role. Student registration is not available on this page.'
+              : 'Sign in or register with your campus details. New registrations are saved in the connected database and activated after email OTP verification.'}
           </p>
-          <div className="mt-2 rounded bg-light-surface-container-low p-3 text-xs text-light-on-surface-variant">
-            <p className="font-semibold text-light-on-surface">Need a campus listed?</p>
-            <p className="mt-1">
-              An active campus tenant must be configured in MongoDB before student registration can begin.
-            </p>
-          </div>
+          {!requiredRole && (
+            <div className="mt-2 rounded bg-light-surface-container-low p-3 text-xs text-light-on-surface-variant">
+              <p className="font-semibold text-light-on-surface">Need a campus listed?</p>
+              <p className="mt-1">
+                An active campus tenant must be configured in MongoDB before student registration can begin.
+              </p>
+            </div>
+          )}
         </aside>
       </div>
     </div>

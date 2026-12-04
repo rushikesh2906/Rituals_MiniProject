@@ -28,7 +28,7 @@ Edit `.env` with your `MONGODB_URI`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, 
 # Optionally provide SEED_DEFAULT_PASSWORD in env; otherwise a random local password is generated and printed once
 npm run seed
 ```
-The frontend is a single-page application served from `/`. Sign in there; the authenticated user's role determines which workspace is shown. `/admin` and `/restaurant-login` are rewritten to the SPA entry by the root `vercel.json`, but they are not separate frontend routes.
+The frontend is a single-page application. `/admin` and `/restaurant-login` are rewritten to the SPA entry by the root `vercel.json` and show role-specific sign-in forms. These roles must be provisioned; public registration is for students only.
 
 Never commit `.env` or real passwords.
 

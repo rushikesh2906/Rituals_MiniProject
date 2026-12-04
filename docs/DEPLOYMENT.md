@@ -28,8 +28,8 @@
 - The current API has no tenant or restaurant creation route; provision those records through a trusted administrative process.
 
 ## Frontend Access & Pilot Seed Instructions
-- The frontend is a single-page application served from `/`. Sign in there; the authenticated user's role determines the workspace.
-- Vercel rewrites `/admin` and `/restaurant-login` to the SPA entry; these are not separate login pages.
+- The frontend is a single-page application. Vercel rewrites `/admin` and `/restaurant-login` to its entry point, where role-specific sign-in forms are shown.
+- Administrator and restaurant manager accounts must be provisioned; public registration is for students only.
 - **Seeding Pilot Data**:
   - Development/pilot environments only: run `npm run seed` inside `backend/`. It creates sample records; do not run it against production data.
 - **Commands**:
